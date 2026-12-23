@@ -1,3 +1,5 @@
+<p align="center"><img src="static/art/logo.svg" alt="Kage logo: an orange fox in profile" width="160"></p>
+
 # Kage
 
 Shadowing practice: paste Japanese text or open a PDF, EPUB, MOBI or text file, then listen and repeat sentence by sentence.
