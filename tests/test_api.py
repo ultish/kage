@@ -152,3 +152,16 @@ def test_shelf_is_ordered_by_last_read(client):
     assert order() == [first, third, second]
     for b in (first, second, third):
         client.delete(f"/api/books/{b}")
+
+
+def test_a_drawn_cover_can_replace_the_books_own(client):
+    book_id = client.post("/api/extract", files={"file": ("a.epub", epub())}).json()["book_id"]
+    art = lambda: [b["art"] for b in client.get("/api/books").json() if b["id"] == book_id]
+    assert art() == [None]
+    assert client.patch(f"/api/books/{book_id}", json={"art": "fox-sun-4831"}).status_code == 204
+    assert art() == ["fox-sun-4831"] and client.get(f"/api/books/{book_id}").json()["art"] == "fox-sun-4831"
+    assert client.patch(f"/api/books/{book_id}", json={"art": "<svg>"}).status_code == 422
+    assert client.patch("/api/books/999999", json={"art": None}).status_code == 404
+    client.patch(f"/api/books/{book_id}", json={"art": None})
+    assert art() == [None] and client.get(f"/api/books/{book_id}/cover").content == PNG
+    client.delete(f"/api/books/{book_id}")

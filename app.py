@@ -61,6 +61,8 @@ with closing(db()) as _con:
         _con.execute("ALTER TABLE docs ADD COLUMN chapter_id INTEGER REFERENCES chapters(id) ON DELETE CASCADE")
     if "difficulty" not in [c["name"] for c in _con.execute("PRAGMA table_info(books)")]:
         _con.execute("ALTER TABLE books ADD COLUMN difficulty TEXT")
+    if "art" not in [c["name"] for c in _con.execute("PRAGMA table_info(books)")]:
+        _con.execute("ALTER TABLE books ADD COLUMN art TEXT")  # a drawn cover chosen in place of the book's own
     if "opened" not in [c["name"] for c in _con.execute("PRAGMA table_info(docs)")]:
         _con.execute("ALTER TABLE docs ADD COLUMN opened TEXT")
     _con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_docs_chapter ON docs(chapter_id)")
@@ -69,6 +71,10 @@ with closing(db()) as _con:
 class NewDoc(BaseModel):
     title: str = Field(default="", max_length=200)
     text: str = Field(max_length=2_000_000)
+
+
+class BookPatch(BaseModel):
+    art: str | None = Field(pattern=r"^[a-z]+-[a-z]+-\d{1,6}$")
 
 
 class DocPatch(BaseModel):
@@ -158,7 +164,7 @@ def save_book(book: dict, filename: str, sha: str) -> int:
 def list_books():
     with closing(db()) as con:
         return [dict(r) for r in con.execute("""
-          SELECT b.id, b.title, b.author, b.cover IS NOT NULL AS has_cover, count(c.id) AS chapters, count(d.id) AS started
+          SELECT b.id, b.title, b.author, b.art, b.cover IS NOT NULL AS has_cover, count(c.id) AS chapters, count(d.id) AS started
           FROM books b LEFT JOIN chapters c ON c.book_id = b.id LEFT JOIN docs d ON d.chapter_id = c.id
           GROUP BY b.id ORDER BY max(d.opened) IS NULL, max(d.opened) DESC, b.id DESC""")]
 
@@ -166,7 +172,7 @@ def list_books():
 @app.get("/api/books/{book_id}")
 def get_book(book_id: int):
     with closing(db()) as con:
-        book = con.execute("""SELECT id, title, author, publisher, description, cover IS NOT NULL AS has_cover
+        book = con.execute("""SELECT id, title, author, publisher, description, art, cover IS NOT NULL AS has_cover
           FROM books WHERE id = ?""", (book_id,)).fetchone()
         if not book:
             raise HTTPException(404, "Book not found.")
@@ -175,6 +181,14 @@ def get_book(book_id: int):
             (SELECT count(*) FROM sentences s WHERE s.doc_id = d.id) AS total
           FROM chapters c LEFT JOIN docs d ON d.chapter_id = c.id WHERE c.book_id = ? ORDER BY c.idx""", (book_id,))
         return {**dict(book), "chapters": [dict(r) for r in chapters]}
+
+
+@app.patch("/api/books/{book_id}", status_code=204)
+def choose_cover(book_id: int, patch: BookPatch):
+    """Use a drawn cover (see static/covers.js), or null for the book's own."""
+    with closing(db()) as con, con:
+        if not con.execute("UPDATE books SET art = ? WHERE id = ?", (patch.art, book_id)).rowcount:
+            raise HTTPException(404, "Book not found.")
 
 
 @app.get("/api/books/{book_id}/difficulty")

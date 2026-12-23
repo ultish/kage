@@ -1,3 +1,5 @@
+import { SKIES, SCENES, autoArt, drawCover, randomArt } from './covers.js';
+
 const $ = id => document.getElementById(id);
 const audio = new Audio();
 audio.preservesPitch = true;
@@ -48,9 +50,39 @@ function confirmDelete(button, label, path, done) {
     try { await api(path, { method: 'DELETE' }); done(); } catch (e) { button.textContent = e.message; }
   };
 }
-const cover = b => b.has_cover
+const cover = b => b.has_cover && !b.art
   ? el('img', { className: 'cover', src: `/api/books/${b.id}/cover`, alt: '', loading: 'lazy' })
-  : el('span', { className: `cover made c${b.id % 4}`, lang: 'ja', ariaHidden: 'true' }, el('span', {}, b.title));
+  : drawCover(b.art ?? autoArt(b.id), b.title);
+
+/* Picking a cover: nine drawn ones at a time, in one sky colour or any. */
+function chooseCover(b, done) {
+  let sky;
+  const note = $('cover-note'), pick = async art => {
+    try { await send('PATCH', `/books/${b.id}`, { art }); b.art = art; $('cover-dialog').close(); done(); } catch (e) { note.textContent = e.message; }
+  };
+  const deal = () => {
+    const from = Math.floor(Math.random() * SCENES.length);
+    $('covers').replaceChildren(...Array.from({ length: 9 }, (_, i) => {
+      const art = randomArt(sky, SCENES[(from + i) % SCENES.length]), [scene, colour] = art.split('-');
+      return el('button', { type: 'button', ariaLabel: `${scene}, ${colour}`, onclick: () => pick(art) }, drawCover(art, b.title));
+    }));
+  };
+  const swatches = [undefined, ...Object.keys(SKIES)].map(k => {
+    const swatch = el('button', { type: 'button', className: 'swatch', title: k ? `Only ${k}` : 'Any colour', ariaLabel: k ? `Only ${k}` : 'Any colour', ariaPressed: String(k === sky) });
+    swatch.style.background = k ? SKIES[k][0] : `conic-gradient(${Object.values(SKIES).map(([c], i) => `${c} ${i / 7 * 100}% ${(i + 1) / 7 * 100}%`).join(',')})`;
+    swatch.onclick = () => { sky = k; swatches.forEach(s => { s.ariaPressed = String(s === swatch); }); deal(); };
+    return swatch;
+  });
+  $('skies').replaceChildren(...swatches);
+  $('shuffle').onclick = deal;
+  $('own-cover').hidden = !b.art;
+  $('own-cover').textContent = b.has_cover ? 'Use the book’s own cover' : 'Back to the first cover';
+  $('own-cover').onclick = () => pick(null);
+  note.textContent = '';
+  deal();
+  $('cover-dialog').showModal();
+}
+$('close-cover').onclick = () => $('cover-dialog').close();
 
 /* Difficulty: worked out by Kage from the book's own text, shown for the level the reader picks. */
 const difficulties = new Map();
@@ -131,8 +163,16 @@ async function showBook(id) {
   stop();
   doc = null;
   const b = await (await api(`/books/${id}`)).json();
-  $('book-info').replaceChildren(cover(b), el('div', { lang: 'ja' }, el('h1', {}, ja(b.title)),
-    ...[b.author, b.publisher, b.description].filter(Boolean).map(t => el('p', {}, ja(t)))));
+  const more = el('div', { className: 'more', lang: 'ja' });
+  const change = el('button', { type: 'button', className: 'change-cover', ariaLabel: 'Change cover', title: 'Change cover' });
+  const showCover = () => {
+    change.replaceChildren(cover(b));
+    change.insertAdjacentHTML('beforeend', '<svg class="i" aria-hidden="true"><use href="#i-brush"/></svg>');
+  };
+  change.onclick = () => chooseCover(b, showCover);
+  showCover();
+  $('book-info').replaceChildren(change, el('div', { className: 'about', lang: 'ja' }, el('h1', {}, ja(b.title)),
+    ...[b.author, b.publisher].filter(Boolean).map(t => el('p', {}, ja(t)))), more);
   const open = c => async e => {
     e.preventDefault();
     try { location.hash = (await (await send('POST', `/chapters/${c.id}/open`, {})).json()).id; }
@@ -141,11 +181,11 @@ async function showBook(id) {
   const progress = c => c.pos === null ? `${c.chars.toLocaleString()} characters` : isDone(c) ? 'Finished' : `Sentence ${c.pos + 1} of ${c.total}`;
   const here = upTo(b.chapters);
   if (here) {
-    $('book-info').lastChild.append(el('p', { className: 'up-to' }, el('small', { lang: 'en' }, here.pos === null ? 'Up next' : 'You’re up to'), el('b', {}, ja(here.title)), el('small', { lang: 'en' }, progress(here)),
+    more.append(el('p', { className: 'up-to' }, el('small', { lang: 'en' }, here.pos === null ? 'Up next' : 'You’re up to'), el('b', {}, ja(here.title)), el('small', { lang: 'en' }, progress(here)),
       el('a', { className: 'go', href: `#b${id}`, lang: 'en', onclick: open(here) }, 'Keep shadowing')));
   }
   const rating = el('section', { className: 'rating' });
-  $('book-info').lastChild.append(rating);
+  more.append(rating, ...(b.description ? [el('p', {}, ja(b.description))] : []));
   withDifficulty(b.id, rating, onBook(b.title.replace(/[（(].*/, '').trim()));
   $('chapters').replaceChildren(...b.chapters.map(c => {
     const link = el('a', { href: `#b${id}`, onclick: open(c) }, ja(c.title), el('small', { lang: 'en' }, (c === here ? (c.pos === null ? 'Up next. ' : 'You’re here. ') : '') + progress(c)));
