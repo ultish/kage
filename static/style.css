@@ -115,7 +115,7 @@ footer { padding: .5rem 1rem calc(.9rem + env(safe-area-inset-bottom)); }
 #details input, #details textarea { color: var(--night); }
 @media (max-height: 640px) { #hill { display: none; } }
 #reader:has(#details:not([hidden]), #word:not([hidden])) #hill { display: none; }
-@media (max-width: 480px) { #text { font-size: 1.3rem; } .options label { font-size: 0; gap: 0; } .options select { font-size: 1rem; max-width: 10.5rem; } }
+@media (max-width: 480px) { #text { font-size: 1.3rem; } }
 #keys h2 { font-size: 1.5rem; }
 #keys dl { margin: 1rem 0 0; }
 #keys dl div { display: grid; grid-template-columns: 6rem 1fr; align-items: baseline; padding: .4rem 0; }
@@ -130,4 +130,34 @@ kbd { display: inline-block; min-width: 1.9rem; padding: .1rem .5rem; border-rad
 .hero { padding-bottom: max(150px, 11.5vw); }
 @media (max-width: 800px) { .hero { padding-bottom: 350px; } }
 #hero-title, #book-info h1, #books a, .list a, #hero-note { word-break: auto-phrase; }
-@media (max-width: 480px) { #reader:has(#pitch:not([hidden])) #hill { height: 60px; } }
+
+#count, #burger { flex: none; }
+#reader header h2 { flex: 1; }
+#burger { padding: 10px; }
+#text { scroll-padding-block: 2.5rem 3.5rem; }
+/* The options are a plain row under the player on wide screens and a sheet behind the burger on phones. */
+.options { color: inherit; }
+@media (min-width: 641px) {
+  #burger, .sheet-only { display: none; }
+  .options { display: flex; position: static; width: auto; height: auto; margin: .75rem 0 0; padding: 0; border: 0; background: none; overflow: visible; }
+}
+@media (max-width: 640px) {
+  .options:not(:popover-open) { display: none; }
+  .options:popover-open { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; position: fixed; inset: auto 0 0; width: 100%; max-width: none; margin: 0; padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); border: 0; border-radius: 24px 24px 0 0; background: var(--dusk); color: var(--lamp); font-size: 1rem; }
+  .options::backdrop { background: rgb(36 28 74 / .6); }
+  .options .top, .options label { grid-column: 1 / -1; }
+  .options label { display: grid; grid-template-columns: 6rem 1fr; }
+  .options select { width: 100%; }
+  .options select, .options button { background: var(--night); }
+  .options .top h2 { font-size: 1.3rem; }
+  .options button[aria-pressed=true], .options button[aria-expanded=true] { background: var(--lamp); }
+  #stage { width: calc(100% - 16px); border-radius: 18px 18px 0 0; }
+  #text { padding: 1rem 1.1rem 0; line-height: 2; }
+  #hill, #reader:has(#pitch:not([hidden])) #hill { height: 52px; }
+  #pitch { flex-wrap: nowrap; justify-content: safe center; padding: .6rem 1rem .5rem; overflow: auto hidden; scrollbar-width: none; }
+  #pitch .contour { flex: none; }
+  footer { padding-top: .1rem; }
+  #status { font-size: 1rem; line-height: 1.4; min-height: 1.4em; margin-bottom: .1rem; }
+  .transport #play { width: 64px; height: 64px; }
+  .transport button { height: 48px; }
+}

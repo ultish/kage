@@ -144,13 +144,24 @@ async function showDoc(id) {
   await select(Math.min(doc.pos, spans.length - 1));
 }
 
+/* Keeping the place: movedAt is when Kage last scrolled the text, scrolledAt is when the reader last did. */
+let movedAt = 0, scrolledAt = -Infinity;
+for (const type of ['wheel', 'touchmove']) $('text').addEventListener(type, () => { scrolledAt = performance.now(); }, { passive: true });
+function inView(n) {
+  const a = n.getBoundingClientRect(), box = $('text').getBoundingClientRect();
+  return a.top >= box.top && a.bottom <= box.bottom - 32;
+}
+function bring(n) {
+  movedAt = performance.now();
+  n.scrollIntoView({ block: n.offsetHeight > $('text').clientHeight * .8 ? 'start' : 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
 async function select(i) {
   spans[cur]?.classList.remove('now');
   spans[cur]?.querySelector('.on')?.classList.remove('on');
   cur = i;
   const s = doc.sentences[i], span = spans[i];
   span.classList.add('now');
-  span.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  bring(span);
   $('say').value = s.say; $('note').value = s.note;
   showStar(); setStatus(''); $('count').textContent = `${i + 1} of ${spans.length}`;
   send('PATCH', `/docs/${doc.id}`, { pos: i }).catch(() => {});
@@ -182,7 +193,7 @@ async function showPitch() {
   if (doc?.sentences[cur] !== s) return;
   box.replaceChildren(...s.pitch.map(p => contour(p.moras)));
   box.hidden = !s.pitch.length;
-  box.scrollTop = 0;
+  box.scrollTop = box.scrollLeft = 0;
   const total = s.pitch.reduce((n, p, k) => n + p.moras.length + (p.pause && k < s.pitch.length - 1 ? 2.5 : 0), 0);
   let at = 0;
   s.pitch.forEach((p, k) => {
@@ -196,6 +207,7 @@ function lightBeat(t) {
     if (on && !b.n.classList.contains('on')) {
       const box = $('pitch'), top = b.n.parentElement.offsetTop - box.offsetTop;
       if (top < box.scrollTop || top + b.n.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top - 8;
+      if (box.scrollWidth > box.clientWidth) box.scrollLeft += b.n.getBoundingClientRect().left - box.getBoundingClientRect().left - box.clientWidth * .4;
     }
     b.n.classList.toggle('on', on);
   }
@@ -303,9 +315,12 @@ function resume() {
   held = false;
   setPlaying(true);
   const me = ++run;
-  start(me).catch(e => failed(e, me));
+  start(me, spans[cur].querySelector('.on')).catch(e => failed(e, me));
 }
-async function start(me) {
+async function start(me, word) {
+  scrolledAt = -Infinity;
+  const place = word ?? spans[cur];
+  if (!inView(word ?? place.firstElementChild ?? place) && performance.now() - movedAt > 700) bring(place);
   showStopping();
   audio.playbackRate = Number($('speed').value);
   await audio.play();
@@ -313,6 +328,8 @@ async function start(me) {
     if (me !== run || audio.ended) return;
     const k = audio.currentTime < clipNow.start ? -1 : edges.findIndex(t => audio.currentTime < t);
     const words = spans[cur].children;
+    const now = performance.now();
+    if (words[k] && !words[k].classList.contains('on') && now - movedAt > 700 && now - scrolledAt > 4000 && !inView(words[k])) bring(words[k]);
     for (let i = 0; i < words.length; i++) words[i].classList.toggle('on', i === k);
     lightBeat((audio.currentTime - clipNow.start) / (clipNow.end - clipNow.start));
     requestAnimationFrame(mark);
@@ -426,7 +443,7 @@ $('show-pitch').onclick = () => {
   showPitch().catch(e => setStatus(e.message));
 };
 $('hide').onclick = () => $('hide').setAttribute('aria-pressed', $('text').classList.toggle('hide-text'));
-$('more').onclick = () => { $('details').hidden = !$('details').hidden; $('more').setAttribute('aria-expanded', !$('details').hidden); };
+$('more').onclick = () => { if ($('options').matches(':popover-open')) $('options').hidePopover(); $('details').hidden = !$('details').hidden; $('more').setAttribute('aria-expanded', !$('details').hidden); };
 
 for (const id of ['mode', 'speed', 'voice', 'furigana']) {
   const saved = localStorage.getItem(id);
