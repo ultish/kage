@@ -165,3 +165,10 @@ def test_a_drawn_cover_can_replace_the_books_own(client):
     client.patch(f"/api/books/{book_id}", json={"art": None})
     assert art() == [None] and client.get(f"/api/books/{book_id}/cover").content == PNG
     client.delete(f"/api/books/{book_id}")
+
+
+def test_browsers_check_for_updated_pages(client):
+    first = client.get("/style.css")
+    assert first.headers["cache-control"] == "no-cache"
+    again = client.get("/style.css", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"

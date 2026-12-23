@@ -387,4 +387,13 @@ def lookup(body: Lookup):
     return dictionary.lookup([w.model_dump() for w in body.words], body.i)
 
 
-app.mount("/", StaticFiles(directory=ROOT / "static", html=True))
+class Pages(StaticFiles):
+    """The page's own files. Browsers ask whether each has changed, so an update shows at once."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/", Pages(directory=ROOT / "static", html=True))

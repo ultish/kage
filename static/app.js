@@ -438,6 +438,12 @@ function resume() {
   const me = ++run;
   start(me, spans[cur].querySelector('.on')).catch(e => failed(e, me));
 }
+/* Light up the word and the pitch box being said at this moment in the clip. */
+function light(time) {
+  const k = time < clipNow.start ? -1 : edges.findIndex(t => time < t);
+  [...spans[cur].children].forEach((w, i) => w.classList.toggle('on', i === k));
+  lightBeat((time - clipNow.start) / (clipNow.end - clipNow.start));
+}
 async function start(me, word) {
   scrolledAt = -Infinity;
   const place = word ?? spans[cur];
@@ -451,8 +457,7 @@ async function start(me, word) {
     const words = spans[cur].children;
     const now = performance.now();
     if (words[k] && !words[k].classList.contains('on') && now - movedAt > 700 && now - scrolledAt > 4000 && !inView(words[k])) bring(words[k]);
-    for (let i = 0; i < words.length; i++) words[i].classList.toggle('on', i === k);
-    lightBeat((audio.currentTime - clipNow.start) / (clipNow.end - clipNow.start));
+    light(audio.currentTime);
     requestAnimationFrame(mark);
   });
 }
@@ -494,21 +499,23 @@ function repeat() {
   const justStarted = auto && playing && (!clipNow || audio.currentTime - clipNow.start < .6);
   if (justStarted) go(cur - 1); else { auto = false; playCurrent(); }
 }
-/* Go back a word and carry on from there. A lone particle isn't a stop of its own, so は or を never plays without its word.
-   The gap leaves time to press again and reach the word before. */
+/* Pause and go back a word, as many times as pressed; play carries on from there. A lone particle isn't a stop of its own, so は or を
+   never plays without its word. While the voice is playing, the first press allows for the time it takes to react. */
 function backWord() {
   const tokens = doc.sentences[cur].tokens;
   if (!clipNow || !tokens || edges.length !== tokens.length) return;
-  const now = Math.min(audio.currentTime, clipNow.end) - .35 * audio.playbackRate;
+  const now = Math.min(audio.currentTime, clipNow.end) - (playing && !finished ? .35 * audio.playbackRate : .01);
   let to = clipNow.start;
   tokens.forEach((t, i) => {
     const from = i ? edges[i - 1] : clipNow.start;
     if (t.mora && !/^[ぁ-ゖ]$/.test(t.s.trim()) && from <= now) to = from;
   });
-  clearTimeout(timer);
+  halt();
   audio.currentTime = Math.max(0, to - .04);
-  finished = auto = false;
-  resume();
+  finished = auto = false; held = true;
+  light(to + .001);
+  const word = spans[cur].querySelector('.on');
+  if (word && !inView(word)) bring(word);
 }
 function stopAtEnd() {
   if (playing && finished) return pause();
