@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<svg hidden><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12.500-7.500z" fill="currentColor"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4.500v16H6zM13.500 4H18v16h-4.500z" fill="currentColor"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5v14L8 12zM5 5h2v14H5z" fill="currentColor"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5v14l10-7zM17 5h2v14h-2z" fill="currentColor"/></symbol><symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1 5.900L12 16.900 6.800 19.700l1-5.900L3.500 9.700l5.900-.800z" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+<svg hidden><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12.500-7.500z" fill="currentColor"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4.500v16H6zM13.500 4H18v16h-4.500z" fill="currentColor"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5v14L8 12zM5 5h2v14H5z" fill="currentColor"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5v14l10-7zM17 5h2v14h-2z" fill="currentColor"/></symbol><symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-word" viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1 5.900L12 16.900 6.800 19.700l1-5.900L3.500 9.700l5.900-.800z" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
 <main id="library">
   <div class="hero">
     <div class="top wrap"><img src="art/logo.svg" alt="" width="56" height="56"><h1>Kage</h1><button id="open-add" class="ink">Add a book or text</button></div>
@@ -64,6 +64,7 @@
     <div class="transport">
       <button id="prev" aria-label="Previous sentence" title="Previous sentence (←)"><svg class="i " aria-hidden="true"><use href="#i-prev"/></svg></button>
       <button id="replay" aria-label="Replay sentence" title="Replay sentence (R)"><svg class="i " aria-hidden="true"><use href="#i-replay"/></svg></button>
+      <button id="back-word" aria-label="Back a word" title="Back a word (B)"><svg class="i " aria-hidden="true"><use href="#i-word"/></svg></button>
       <button id="play" aria-label="Play" title="Play or pause (Space)"><svg class="i on-pause" aria-hidden="true"><use href="#i-play"/></svg><svg class="i on-play" aria-hidden="true"><use href="#i-pause"/></svg></button>
       <button id="next" aria-label="Next sentence" title="Next sentence (→)"><svg class="i " aria-hidden="true"><use href="#i-next"/></svg></button>
       <button id="star" aria-label="Mark as hard" title="Mark as hard (S)" aria-pressed="false"><svg class="i " aria-hidden="true"><use href="#i-star"/></svg></button>
@@ -90,6 +91,7 @@
   <dl>
     <div><dt><kbd>Space</kbd></dt><dd>Play or pause. After a sentence ends, go on to the next</dd></div>
     <div><dt><kbd>R</kbd></dt><dd>Repeat this sentence, or the one that just finished</dd></div>
+    <div><dt><kbd>B</kbd></dt><dd>Back a word. Press again to go further</dd></div>
     <div><dt><kbd>E</kbd></dt><dd>Stop at the end of this sentence</dd></div>
     <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous or next sentence</dd></div>
     <div><dt><kbd>Shift</kbd> <kbd>← →</kbd></dt><dd>Previous or next chapter</dd></div>

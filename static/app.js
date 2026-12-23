@@ -439,6 +439,22 @@ function repeat() {
   const justStarted = auto && playing && (!clipNow || audio.currentTime - clipNow.start < .6);
   if (justStarted) go(cur - 1); else { auto = false; playCurrent(); }
 }
+/* Go back a word and carry on from there. A lone particle isn't a stop of its own, so は or を never plays without its word.
+   The gap leaves time to press again and reach the word before. */
+function backWord() {
+  const tokens = doc.sentences[cur].tokens;
+  if (!clipNow || !tokens || edges.length !== tokens.length) return;
+  const now = Math.min(audio.currentTime, clipNow.end) - .35 * audio.playbackRate;
+  let to = clipNow.start;
+  tokens.forEach((t, i) => {
+    const from = i ? edges[i - 1] : clipNow.start;
+    if (t.mora && !/^[ぁ-ゖ]$/.test(t.s.trim()) && from <= now) to = from;
+  });
+  clearTimeout(timer);
+  audio.currentTime = Math.max(0, to - .04);
+  finished = auto = false;
+  resume();
+}
 function stopAtEnd() {
   if (playing && finished) return pause();
   if (playing) { stopAfter = !stopAfter; showStopping(); } else { stopAfter = true; toggle(); }
@@ -491,6 +507,7 @@ function save(s, patch) {
 $('back').onclick = () => { location.hash = doc?.book_id ? `b${doc.book_id}` : ''; };
 $('play').onclick = toggle;
 $('replay').onclick = repeat;
+$('back-word').onclick = backWord;
 $('prev').onclick = () => go(cur - 1);
 $('next').onclick = () => go(cur + 1);
 $('star').onclick = () => { const s = doc.sentences[cur]; save(s, { star: !s.star }); showStar(); };
@@ -538,7 +555,7 @@ function toggleLoop() {
 function writeNote() { pause(); if ($('details').hidden) $('more').click(); $('note').focus(); }
 function closePanels() { $('word').hidden = true; if (!$('details').hidden) $('more').click(); }
 const KEYS = {
-  ' ': toggle, r: repeat, e: stopAtEnd, l: toggleLoop, m: () => choose('mode', 1, true),
+  ' ': toggle, r: repeat, b: backWord, e: stopAtEnd, l: toggleLoop, m: () => choose('mode', 1, true),
   ArrowLeft: () => go(cur - 1), ArrowRight: () => go(cur + 1),
   ShiftArrowLeft: () => openChapter(doc.prev, false), ShiftArrowRight: () => openChapter(doc.next, false),
   '[': () => choose('speed', -1), ']': () => choose('speed', 1),
