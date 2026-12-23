@@ -90,7 +90,7 @@ systemctl --user restart kage.service
 
 for _ in $(seq 1 60); do
   if curl -fsS "http://127.0.0.1:${PORT}/api/books" >/dev/null 2>&1; then
-    systemctl --user --no-pager status kage.service | head -5
+    systemctl --user --no-pager --lines=0 status kage.service
     exit 0
   fi
   sleep 1
