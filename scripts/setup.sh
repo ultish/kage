@@ -19,5 +19,5 @@ for f in model.onnx tokenizer.json metadata.json; do
   curl -fL --retry 2 -sS -o "vendor/tsqyomi/$f.part" "$YOMI/$f"
   mv "vendor/tsqyomi/$f.part" "vendor/tsqyomi/$f"
 done
-for d in jmdict pitch_accent; do cp "$LUMI/$d.sqlite" "data/$d.sqlite"; done
+for d in jmdict pitch_accent word_frequency; do cp "$LUMI/$d.sqlite" "data/$d.sqlite"; done
 uv sync

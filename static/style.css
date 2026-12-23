@@ -64,7 +64,7 @@ textarea, input, select { width: 100%; padding: .6rem .8rem; border: 2px solid v
 #reader header h2 { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #back { padding: 10px; flex: none; }
 #count { margin-left: auto; padding-left: .75rem; white-space: nowrap; color: var(--lilac); }
-#stage { width: min(100% - 24px, 60rem); margin-inline: auto; min-height: 0; display: grid; grid-template-rows: 1fr auto; background: var(--lamp); color: var(--olive); border-radius: 24px 24px 0 0; overflow: hidden; }
+#stage { width: min(100% - 24px, 60rem); margin-inline: auto; min-height: 0; display: grid; grid-template-rows: 1fr auto; background: linear-gradient(var(--lamp) calc(100% - 4px), var(--night) 0); color: var(--olive); border-radius: 24px 24px 0 0; overflow: hidden; }
 #text { overflow-y: auto; min-height: 0; padding: 1.5rem clamp(1.25rem, 6vw, 4rem) 0; font: 400 1.45rem/2.15 var(--serif); overflow-wrap: anywhere; mask-image: linear-gradient(#000 calc(100% - 32px), transparent); }
 #text::after { content: ""; display: block; height: 30vh; }
 #text p { margin: 0 0 1rem; }
@@ -150,6 +150,7 @@ kbd { display: inline-block; min-width: 1.9rem; padding: .1rem .5rem; border-rad
   .options select { width: 100%; }
   .options select, .options button { background: var(--night); }
   .options .top h2 { font-size: 1.3rem; }
+  .options > button { padding-inline: .5rem; }
   .options button[aria-pressed=true], .options button[aria-expanded=true] { background: var(--lamp); }
   #stage { width: calc(100% - 16px); border-radius: 18px 18px 0 0; }
   #text { padding: 1rem 1.1rem 0; line-height: 2; }
@@ -161,3 +162,22 @@ kbd { display: inline-block; min-width: 1.9rem; padding: .1rem .5rem; border-rad
   .transport #play { width: 64px; height: 64px; }
   .transport button { height: 48px; }
 }
+.shelf-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: 1.25rem; }
+.night .shelf-head h2 { margin: 0; }
+.shelf-head label { display: flex; align-items: center; gap: .5rem; }
+.shelf-head select { width: auto; min-height: 44px; border: 0; background: var(--dusk); color: var(--lamp); }
+#books .difficulty { min-height: 3.4em; line-height: 1.6; }
+.verdict { display: block; width: fit-content; margin: .35rem 0 .1rem; padding: 0 .6rem; border-radius: 99px; color: var(--night); }
+.v-comfortable { background: #7fd0c0; } .v-manageable { background: var(--sun); } .v-challenging { background: #f6b7c8; } .v-hard { background: var(--coral); }
+.rating { margin-top: 1rem; }
+.rating h2 { font-size: 1.3rem; }
+#book-info .rating p { line-height: 1.6; margin-top: .25rem; }
+.rating a { color: inherit; }
+.soft { margin-top: 1rem; background: var(--dusk); }
+.i.full { fill: var(--sun); color: var(--sun); }
+.list .note { color: var(--lamp); }
+#stars button { background: none; flex: none; padding: 10px; }
+.chapter-link { display: block; width: 100%; margin: 0 0 1.25rem; padding: .5rem 1rem; border: 2px solid var(--hill); border-radius: 14px; color: var(--night); font: 700 1.1rem/1.9 var(--serif); text-align: left; }
+.chapter-link small { display: block; font: 400 .85rem/1.4 "Hiragino Sans", system-ui, sans-serif; }
+p + .chapter-link { margin-top: 2rem; }
+.options button:disabled { opacity: .45; cursor: default; }

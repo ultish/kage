@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import sqlite3
 from contextlib import closing
@@ -12,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import books
+import difficulty
 import text as jp
 import voice
 
@@ -56,6 +58,8 @@ with closing(db()) as _con:
     """)
     if "chapter_id" not in [c["name"] for c in _con.execute("PRAGMA table_info(docs)")]:
         _con.execute("ALTER TABLE docs ADD COLUMN chapter_id INTEGER REFERENCES chapters(id) ON DELETE CASCADE")
+    if "difficulty" not in [c["name"] for c in _con.execute("PRAGMA table_info(books)")]:
+        _con.execute("ALTER TABLE books ADD COLUMN difficulty TEXT")
     if "opened" not in [c["name"] for c in _con.execute("PRAGMA table_info(docs)")]:
         _con.execute("ALTER TABLE docs ADD COLUMN opened TEXT")
     _con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_docs_chapter ON docs(chapter_id)")
@@ -144,7 +148,7 @@ def list_books():
         return [dict(r) for r in con.execute("""
           SELECT b.id, b.title, b.author, b.cover IS NOT NULL AS has_cover, count(c.id) AS chapters, count(d.id) AS started
           FROM books b LEFT JOIN chapters c ON c.book_id = b.id LEFT JOIN docs d ON d.chapter_id = c.id
-          GROUP BY b.id ORDER BY b.id DESC""")]
+          GROUP BY b.id ORDER BY max(d.opened) IS NULL, max(d.opened) DESC, b.id DESC""")]
 
 
 @app.get("/api/books/{book_id}")
@@ -159,6 +163,24 @@ def get_book(book_id: int):
             (SELECT count(*) FROM sentences s WHERE s.doc_id = d.id) AS total
           FROM chapters c LEFT JOIN docs d ON d.chapter_id = c.id WHERE c.book_id = ? ORDER BY c.idx""", (book_id,))
         return {**dict(book), "chapters": [dict(r) for r in chapters]}
+
+
+@app.get("/api/books/{book_id}/difficulty")
+def book_difficulty(book_id: int):
+    """Worked out once per book, then kept. Null if the book has too little text."""
+    with closing(db()) as con:
+        row = con.execute("SELECT difficulty FROM books WHERE id = ?", (book_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Book not found.")
+        kept = json.loads(row["difficulty"]) if row["difficulty"] else None
+        if kept and kept["version"] == difficulty.VERSION:
+            return kept["result"]
+        texts = [r["text"] for r in con.execute("SELECT text FROM chapters WHERE book_id = ? ORDER BY idx", (book_id,))]
+    result = difficulty.measure(texts)
+    with closing(db()) as con, con:
+        con.execute("UPDATE books SET difficulty = ? WHERE id = ?",
+                    (json.dumps({"version": difficulty.VERSION, "result": result}), book_id))
+    return result
 
 
 @app.get("/api/books/{book_id}/cover")
@@ -201,7 +223,8 @@ def list_docs():
     with closing(db()) as con:
         return [dict(r) for r in con.execute("""
           SELECT d.id, d.title, d.pos, count(s.id) AS total FROM docs d
-          LEFT JOIN sentences s ON s.doc_id = d.id WHERE d.chapter_id IS NULL GROUP BY d.id ORDER BY d.id DESC""")]
+          LEFT JOIN sentences s ON s.doc_id = d.id WHERE d.chapter_id IS NULL GROUP BY d.id
+          ORDER BY d.opened IS NULL, d.opened DESC, d.id DESC""")]
 
 
 @app.post("/api/docs", status_code=201)
@@ -212,6 +235,17 @@ def create_doc(doc: NewDoc):
     title = doc.title.strip() or parts[0][1][:30]
     with closing(db()) as con, con:
         return {"id": insert_doc(con, title, parts)}
+
+
+@app.get("/api/stars")
+def list_stars():
+    """Starred sentences: the text read last first, then in reading order."""
+    with closing(db()) as con:
+        return [dict(r) for r in con.execute("""
+          SELECT s.id, s.doc_id, s.idx, s.text, s.note, d.title, b.title AS book
+          FROM sentences s JOIN docs d ON d.id = s.doc_id
+          LEFT JOIN chapters c ON c.id = d.chapter_id LEFT JOIN books b ON b.id = c.book_id
+          WHERE s.star ORDER BY d.opened IS NULL, d.opened DESC, d.id, s.idx""")]
 
 
 @app.get("/api/recent")
@@ -228,12 +262,15 @@ def recent_doc():
 @app.get("/api/docs/{doc_id}")
 def get_doc(doc_id: int):
     with closing(db()) as con:
-        doc = con.execute("""SELECT d.id, d.title, d.pos, c.book_id FROM docs d
+        doc = con.execute("""SELECT d.id, d.title, d.pos, c.book_id, c.idx FROM docs d
           LEFT JOIN chapters c ON c.id = d.chapter_id WHERE d.id = ?""", (doc_id,)).fetchone()
         if not doc:
             raise HTTPException(404, "Text not found.")
         rows = con.execute("SELECT id, para, text, say, note, star FROM sentences WHERE doc_id = ? ORDER BY idx", (doc_id,))
-        return {**dict(doc), "sentences": [dict(r) for r in rows]}
+        near = lambda order, sign: con.execute(f"""SELECT id, title FROM chapters
+          WHERE book_id = ? AND idx {sign} ? ORDER BY idx {order} LIMIT 1""", (doc["book_id"], doc["idx"])).fetchone()
+        prev, after = near("DESC", "<"), near("ASC", ">")
+        return {**dict(doc), "prev": prev and dict(prev), "next": after and dict(after), "sentences": [dict(r) for r in rows]}
 
 
 @app.patch("/api/docs/{doc_id}", status_code=204)

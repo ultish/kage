@@ -4,7 +4,7 @@ import wave
 import pytest
 from fastapi.testclient import TestClient
 
-from test_books import PNG, epub
+from test_books import OPF, PNG, epub
 
 
 @pytest.fixture(scope="module")
@@ -121,3 +121,31 @@ def test_titles_get_furigana(client):
     got = client.post("/api/ruby", json={"texts": texts}).json()
     assert got[0][0] == ["窓", "まど"] and got[1] == [["Kage", ""]]
     assert ["".join(p[0] for p in line) for line in got] == texts
+
+
+def test_book_chapters_link_up_and_stars_are_listed(client):
+    book_id = client.post("/api/extract", files={"file": ("a.epub", epub())}).json()["book_id"]
+    chapters = client.get(f"/api/books/{book_id}").json()["chapters"]
+    opened = [client.get(f"/api/docs/{client.post(f'/api/chapters/{c['id']}/open').json()['id']}").json() for c in chapters]
+    assert opened[0]["prev"] is None and opened[-1]["next"] is None
+    assert opened[0]["next"]["id"] == chapters[1]["id"] and opened[1]["prev"]["id"] == chapters[0]["id"]
+    s = opened[1]["sentences"][0]
+    client.patch(f"/api/sentences/{s['id']}", json={"star": True})
+    star = next(x for x in client.get("/api/stars").json() if x["id"] == s["id"])
+    assert (star["doc_id"], star["idx"], star["book"]) == (opened[1]["id"], 0, "猫の本")
+    client.patch(f"/api/sentences/{s['id']}", json={"star": False})
+    assert s["id"] not in [x["id"] for x in client.get("/api/stars").json()]
+    assert client.get(f"/api/books/{book_id}/difficulty").json() is None
+    client.delete(f"/api/books/{book_id}")
+
+
+def test_shelf_is_ordered_by_last_read(client):
+    add = lambda t: client.post("/api/extract", files={"file": ("a.epub", epub(**{"O/c.opf": OPF.replace("猫の本", t)}))}).json()["book_id"]
+    first, second, third = add("一"), add("二"), add("三")
+    order = lambda: [b["id"] for b in client.get("/api/books").json()]
+    assert order() == [third, second, first]
+    chapter = client.get(f"/api/books/{first}").json()["chapters"][0]["id"]
+    client.patch(f"/api/docs/{client.post(f'/api/chapters/{chapter}/open').json()['id']}", json={"pos": 0})
+    assert order() == [first, third, second]
+    for b in (first, second, third):
+        client.delete(f"/api/books/{b}")

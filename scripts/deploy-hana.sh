@@ -21,7 +21,7 @@ for arg in "$@"; do
   esac
 done
 
-for f in vendor/woof/woof_ja_int8.npz vendor/tsqyomi/model.onnx data/jmdict.sqlite data/pitch_accent.sqlite; do
+for f in vendor/woof/woof_ja_int8.npz vendor/tsqyomi/model.onnx data/jmdict.sqlite data/pitch_accent.sqlite data/word_frequency.sqlite; do
   [[ -s "$ROOT/$f" ]] || { echo "missing $f; run ./scripts/setup.sh first" >&2; exit 1; }
 done
 

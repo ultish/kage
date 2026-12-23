@@ -11,6 +11,7 @@ Shadowing practice: paste Japanese text or open a PDF, EPUB, MOBI or text file, 
 - `text.py` PDF extraction, sentence splitting, word tokens
 - `books.py` EPUB and MOBI chapters, without furigana
 - `reading.py` how words are read, shared by the voice, furigana and lookup
+- `difficulty.py` rates a book from how common its words are and how long its sentences run
 - `voice.py` speech and its on-disk cache
 - `app.py` API; `static/` interface (no build step)
 - `data/` your books, texts and notes (`kage.sqlite`), cached audio, and dictionaries copied from Lumi (not in git)

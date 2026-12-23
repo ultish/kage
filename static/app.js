@@ -52,21 +52,67 @@ const cover = b => b.has_cover
   ? el('img', { className: 'cover', src: `/api/books/${b.id}/cover`, alt: '', loading: 'lazy' })
   : el('span', { className: `cover made c${b.id % 4}`, lang: 'ja', ariaHidden: 'true' }, el('span', {}, b.title));
 
+/* Difficulty: worked out by Kage from the book's own text, shown for the level the reader picks. */
+const difficulties = new Map();
+const level = () => $('level').value;
+const verdict = n => n <= .5 ? 'Comfortable' : n <= 1 ? 'Manageable' : n <= 2 ? 'Challenging' : 'Hard';
+async function withDifficulty(id, box, fill) {
+  try {
+    if (!difficulties.has(id)) difficulties.set(id, api(`/books/${id}/difficulty`).then(r => r.json()));
+    const d = await difficulties.get(id);
+    if (d) box.replaceChildren(...fill(d, d.levels[level()]));
+  } catch { difficulties.delete(id); }
+}
+const onCard = (d, at) => [el('b', { className: `verdict v-${verdict(at.new).toLowerCase()}` }, verdict(at.new)), `${at.new} new words a sentence`];
+const onBook = title => (d, at) => [
+  el('h2', {}, `${verdict(at.new)} at ${level()}`),
+  el('p', {}, `You’d know about ${at.known} in 100 words, with about ${at.new} new ones in each sentence.`),
+  el('p', {}, `Sentences average ${d.sentence} characters, and ${d.kanji} in 100 characters are kanji.`),
+  el('p', {}, el('small', {}, 'A rough guide Kage works out from how common the words are, not a JLPT rating. ',
+    el('a', { href: 'https://learnnatively.com/search/jpn/books/?q=' + encodeURIComponent(title), target: '_blank', rel: 'noreferrer' }, 'Look it up on Natively'))),
+];
+
 /* Library */
+
+function difficultyLine(id) {
+  const line = el('small', { className: 'difficulty' });
+  withDifficulty(id, line, onCard);
+  return line;
+}
+let everyStar = false;
+function showStars(stars) {
+  const FEW = 5;
+  $('stars-section').hidden = !stars.length;
+  $('stars').replaceChildren(...(everyStar ? stars : stars.slice(0, FEW)).map(s => {
+    const link = el('a', { href: `#${s.doc_id}-${s.idx + 1}` }, ja(s.text), el('small', {}, ja(s.book ? `${s.book}、${s.title}` : s.title)),
+      ...(s.note ? [el('small', { className: 'note' }, s.note)] : []));
+    const remove = el('button', { type: 'button', ariaLabel: 'Remove star', title: 'Remove star' });
+    remove.innerHTML = '<svg class="i full" aria-hidden="true"><use href="#i-star"/></svg>';
+    remove.onclick = async () => {
+      try { await send('PATCH', `/sentences/${s.id}`, { star: false }); showStars(stars.filter(x => x !== s)); }
+      catch (e) { $('notice').textContent = e.message; }
+    };
+    return el('li', {}, link, remove);
+  }));
+  $('all-stars').hidden = stars.length <= FEW;
+  $('all-stars').textContent = everyStar ? 'Show fewer' : `Show all ${stars.length}`;
+  $('all-stars').onclick = () => { everyStar = !everyStar; showStars(stars); };
+}
 async function showLibrary() {
   stop();
   doc = null;
   show('library');
   $('notice').textContent = '';
-  const [books, docs, recent] = await Promise.all(['/books', '/docs', '/recent'].map(async p => (await api(p)).json()));
+  const [books, docs, recent, stars] = await Promise.all(['/books', '/docs', '/recent', '/stars'].map(async p => (await api(p)).json()));
   $('hero-title').replaceChildren(ja(recent ? recent.book ?? recent.title : '何を読む？'));
   $('hero-note').replaceChildren(...(!recent ? ['Add a book or some Japanese text to start shadowing.']
     : [...(recent.book ? [ja(recent.title), ', sentence'] : ['Sentence']), ` ${recent.pos + 1} of ${recent.total}`]));
   $('hero-go').hidden = !recent;
   if (recent) $('hero-go').href = `#${recent.id}`;
+  showStars(stars);
   $('books-section').hidden = !books.length; $('docs-section').hidden = !docs.length;
   $('books').replaceChildren(...books.map(b => el('li', {}, el('a', { href: `#b${b.id}` }, cover(b), ja(b.title),
-    el('small', {}, ja(b.author)), el('small', {}, `${b.started} of ${b.chapters} chapters started`)))));
+    el('small', {}, ja(b.author)), el('small', {}, `${b.started} of ${b.chapters} chapters started`), difficultyLine(b.id)))));
   $('docs').replaceChildren(...docs.map(d => {
     const link = el('a', { href: `#${d.id}` }, ja(d.title), el('small', { lang: 'en' }, `Sentence ${d.pos + 1} of ${d.total}`));
     const del = el('button', { type: 'button' });
@@ -81,6 +127,9 @@ async function showBook(id) {
   const b = await (await api(`/books/${id}`)).json();
   $('book-info').replaceChildren(cover(b), el('div', { lang: 'ja' }, el('h1', {}, ja(b.title)),
     ...[b.author, b.publisher, b.description].filter(Boolean).map(t => el('p', {}, ja(t)))));
+  const rating = el('section', { className: 'rating' });
+  $('book-info').lastChild.append(rating);
+  withDifficulty(b.id, rating, onBook(b.title.replace(/[（(].*/, '').trim()));
   $('chapters').replaceChildren(...b.chapters.map(c => {
     const progress = c.pos === null ? `${c.chars.toLocaleString()} characters` : c.pos + 1 >= c.total ? 'Finished' : `Sentence ${c.pos + 1} of ${c.total}`;
     const link = el('a', { href: `#b${id}` }, ja(c.title), el('small', { lang: 'en' }, progress));
@@ -124,7 +173,20 @@ $('add').onsubmit = async e => {
 };
 
 /* Reader */
-async function showDoc(id) {
+let playNext = false;
+async function openChapter(chapter, play) {
+  if (!chapter) return;
+  stop();
+  playNext = play;
+  try { location.hash = (await (await send('POST', `/chapters/${chapter.id}/open`, {})).json()).id; }
+  catch (e) { playNext = false; setStatus(e.message); }
+}
+function chapterLink(label, chapter) {
+  return el('button', { type: 'button', className: 'chapter-link', onclick: () => openChapter(chapter, false) }, el('small', {}, label), ja(chapter.title));
+}
+async function showDoc(id, at) {
+  const play = playNext;
+  playNext = false;
   stop();
   doc = await (await api(`/docs/${id}`)).json();
   clearClips();
@@ -138,10 +200,14 @@ async function showDoc(id) {
     paras.get(s.para).append(span);
     return span;
   });
-  $('text').replaceChildren(...paras.values());
+  $('text').replaceChildren(...(doc.prev ? [chapterLink('Previous chapter', doc.prev)] : []), ...paras.values(), ...(doc.next ? [chapterLink('Next chapter', doc.next)] : []));
+  $('prev-chapter').hidden = $('next-chapter').hidden = !doc.book_id;
+  $('prev-chapter').disabled = !doc.prev; $('next-chapter').disabled = !doc.next;
   doc.batches = new Set(); stopAfter = false;
   showFurigana();
-  await select(Math.min(doc.pos, spans.length - 1));
+  const finishedBefore = play && doc.pos + 1 >= spans.length;
+  await select(at ? Math.min(at - 1, spans.length - 1) : finishedBefore ? 0 : Math.min(doc.pos, spans.length - 1), !!at); // looking at a starred sentence doesn't lose the reader's place
+  if (play) playCurrent();
 }
 
 /* Keeping the place: movedAt is when Kage last scrolled the text, scrolledAt is when the reader last did. */
@@ -155,7 +221,7 @@ function bring(n) {
   movedAt = performance.now();
   n.scrollIntoView({ block: n.offsetHeight > $('text').clientHeight * .8 ? 'start' : 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
-async function select(i) {
+async function select(i, keepPlace = false) {
   spans[cur]?.classList.remove('now');
   spans[cur]?.querySelector('.on')?.classList.remove('on');
   cur = i;
@@ -164,7 +230,7 @@ async function select(i) {
   bring(span);
   $('say').value = s.say; $('note').value = s.note;
   showStar(); setStatus(''); $('count').textContent = `${i + 1} of ${spans.length}`;
-  send('PATCH', `/docs/${doc.id}`, { pos: i }).catch(() => {});
+  if (!keepPlace) send('PATCH', `/docs/${doc.id}`, { pos: i }).catch(() => {});
   if (!s.tokens) { s.tokens = await (await api(`/sentences/${s.id}/tokens`)).json(); }
   if (!s.drawn) draw(i);
   showPitch().catch(() => { $('pitch').hidden = true; });
@@ -345,11 +411,10 @@ audio.onended = () => {
   lightBeat(-1);
   finished = true; auto = false;
   const me = run, mode = $('mode').value;
-  if (stopAfter || mode === 'one') { stopAfter = false; halt(); return setStatus('Your turn'); }
+  if (stopAfter || mode === 'echo') { stopAfter = false; halt(); return setStatus('Your turn'); }
   const then = (ms, fn) => { timer = setTimeout(() => me === run && fn(), ms); };
   if (mode === 'loop') return then(500, playCurrent);
-  const advance = () => { if (cur + 1 < spans.length) go(cur + 1, true); else { stop(); setStatus('End of text'); } };
-  if (mode === 'echo') { setStatus('Your turn'); return then(audio.duration / audio.playbackRate * 1000 * 1.2 + 400, advance); }
+  const advance = () => { if (cur + 1 < spans.length) go(cur + 1, true); else { halt(); setStatus(doc.next ? 'End of chapter' : 'End of text'); } };
   then(250, advance);
 };
 
@@ -366,6 +431,7 @@ function toggle() {
   if (playing) pause();
   else if (held) resume();
   else if (finished && $('mode').value !== 'loop' && cur + 1 < spans.length) go(cur + 1);
+  else if (finished && $('mode').value !== 'loop' && doc.next) openChapter(doc.next, true);
   else playCurrent();
 }
 /* If the next sentence has only just started by itself, "repeat" means the one before it. */
@@ -436,6 +502,9 @@ $('say').onchange = async () => {
 $('note').onchange = () => save(doc.sentences[cur], { note: $('note').value });
 $('speed').onchange = () => { audio.playbackRate = Number($('speed').value); };
 $('voice').onchange = () => { if (playing) playCurrent(); else held = false; };
+$('level').onchange = () => { if (!$('library').hidden) showLibrary(); };
+$('prev-chapter').onclick = () => { closeSheet(); openChapter(doc.prev, false); };
+$('next-chapter').onclick = () => { closeSheet(); openChapter(doc.next, false); };
 $('furigana').onchange = showFurigana;
 $('show-pitch').onclick = () => {
   const on = $('show-pitch').getAttribute('aria-pressed') !== 'true';
@@ -443,9 +512,11 @@ $('show-pitch').onclick = () => {
   showPitch().catch(e => setStatus(e.message));
 };
 $('hide').onclick = () => $('hide').setAttribute('aria-pressed', $('text').classList.toggle('hide-text'));
-$('more').onclick = () => { if ($('options').matches(':popover-open')) $('options').hidePopover(); $('details').hidden = !$('details').hidden; $('more').setAttribute('aria-expanded', !$('details').hidden); };
+const closeSheet = () => { if ($('options').matches(':popover-open')) $('options').hidePopover(); };
+$('more').onclick = () => { closeSheet(); $('details').hidden = !$('details').hidden; $('more').setAttribute('aria-expanded', !$('details').hidden); };
 
-for (const id of ['mode', 'speed', 'voice', 'furigana']) {
+if (localStorage.getItem('mode') === 'one') localStorage.setItem('mode', 'echo'); // the two were merged
+for (const id of ['mode', 'speed', 'voice', 'furigana', 'level']) {
   const saved = localStorage.getItem(id);
   if (saved && [...$(id).options].some(o => o.value === saved)) $(id).value = saved;
   $(id).addEventListener('change', () => { localStorage.setItem(id, $(id).value); $(id).blur(); });
@@ -469,6 +540,7 @@ function closePanels() { $('word').hidden = true; if (!$('details').hidden) $('m
 const KEYS = {
   ' ': toggle, r: repeat, e: stopAtEnd, l: toggleLoop, m: () => choose('mode', 1, true),
   ArrowLeft: () => go(cur - 1), ArrowRight: () => go(cur + 1),
+  ShiftArrowLeft: () => openChapter(doc.prev, false), ShiftArrowRight: () => openChapter(doc.next, false),
   '[': () => choose('speed', -1), ']': () => choose('speed', 1),
   f: () => choose('furigana', 1, true), h: () => $('hide').click(), s: () => $('star').click(),
   p: () => $('show-pitch').click(), n: writeNote, Escape: closePanels, '?': () => $('keys').showModal(),
@@ -477,7 +549,7 @@ $('show-pitch').setAttribute('aria-pressed', localStorage.getItem('pitch') !== '
 document.addEventListener('keydown', e => {
   if (!doc || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.target.closest('input, textarea, select')) { if (e.key === 'Escape' && !e.isComposing) e.target.blur(); return; }
-  const key = e.key.length > 1 ? e.key : e.key.toLowerCase();
+  const key = e.key.startsWith('Arrow') && e.shiftKey ? `Shift${e.key}` : e.key.length > 1 ? e.key : e.key.toLowerCase();
   if (!Object.hasOwn(KEYS, key)) return;
   e.preventDefault();
   if (!e.repeat || key.startsWith('Arrow')) KEYS[key]();
@@ -486,8 +558,8 @@ $('show-keys').onclick = () => $('keys').showModal();
 $('close-keys').onclick = () => $('keys').close();
 
 const route = () => {
-  const [, isBook, id] = location.hash.match(/^#(b?)(\d+)$/) ?? [];
-  (id ? (isBook ? showBook : showDoc)(id) : showLibrary()).catch(e => { stop(); doc = null; show('library'); $('notice').textContent = e.message; });
+  const [, isBook, id, at] = location.hash.match(/^#(b?)(\d+)(?:-(\d+))?$/) ?? [];
+  (id ? (isBook ? showBook(id) : showDoc(id, Number(at))) : showLibrary()).catch(e => { stop(); doc = null; show('library'); $('notice').textContent = e.message; });
 };
 showFurigana();
 addEventListener('hashchange', route);
