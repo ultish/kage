@@ -31,3 +31,8 @@ The voice is [Underdog Woof Japanese](https://huggingface.co/LoyalAI/Underdog-Wo
 non-commercial use only, with credit to Underdog.
 
 The heading and reading font is [Kaisei Decol](https://fonts.google.com/specimen/Kaisei+Decol) (OFL 1.1, `static/fonts/LICENSE`).
+
+## License
+
+Kage's code is [GPL-3.0](LICENSE), as is the [mobi](https://pypi.org/project/mobi/) library it opens MOBI books with.
+The voice and the font keep their own licenses, above. The voice isn't in this repo; `scripts/setup.sh` downloads it.
