@@ -27,3 +27,19 @@ def test_tokens_rebuild_the_sentence(s):
 
 def test_tokens_give_dictionary_form():
     assert "食べる" in [t["base"] for t in jp.tokens("昨日食べました。")]
+
+
+@pytest.mark.parametrize("text, readings", [
+    ("あれは７日前の出来事だった。", {"７日": "なのか", "前": "まえ", "出来事": "できごと"}),
+    ("２週間が経ち、病院に行く。", {"２": "に", "週間": "しゅうかん", "経ち": "たち", "病院": "びょういん"}),
+    ("2026年11月8日です。", {"2026": "にせんにじゅうろく", "年": "ねん", "8日": "ようか"}),
+    ("午後３時３０分に1,200人が来た。", {"３０": "さんじゅっ", "分": "ぷん", "1,200": "せんにひゃく", "来": "き"}),
+    ("その\"10\"と1-2-3の家。", {"10": "じゅう", "家": "いえ"}),
+])
+def test_sentences_with_numbers_keep_their_furigana(text, readings):
+    words = jp.tokens(text)
+    assert "".join(w["s"] for w in words) == text
+    assert "".join(p for w in words for p, _ in w["ruby"]) == text
+    found = {w["s"]: w["read"] for w in words}
+    assert {k: found.get(k) for k in readings} == readings
+    assert ["７日", "なのか"] in jp.ruby_line("７日前")

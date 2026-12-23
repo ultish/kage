@@ -55,12 +55,15 @@ def split_sentences(text: str) -> list[tuple[int, str]]:
 
 KANJI = "\u3400-\u9fff々〆ヶ"
 KANA = re.compile(r"[ぁ-ゖー]+")
+DIGITS = "0-9０-９"
+NUMERALS = DIGITS + "〇零一二三四五六七八九十百千万億兆"
+NUMBER = re.compile(rf"[{NUMERALS}]+(?:[,，.．・][{NUMERALS}]+)*")
 SMALL = set("ゃゅょぁぃぅぇぉゎ")
 
 
 def ruby(surface: str, read: str) -> list[list[str]]:
-    """[text, furigana] pieces with furigana only over kanji: 食べ, たべ -> [食, た], [べ, ""]."""
-    if not read or not re.search(f"[{KANJI}]", surface):
+    """[text, furigana] pieces with furigana only over kanji and numbers: 食べ, たべ -> [食, た], [べ, ""]."""
+    if not read or not re.search(f"[{KANJI}{DIGITS}]", surface):
         return [[surface, ""]]
     parts = re.findall(f"[{KANJI}]+|[^{KANJI}]+", surface)
     kanji = [bool(re.match(f"[{KANJI}]", p)) for p in parts]
@@ -74,7 +77,7 @@ def ruby(surface: str, read: str) -> list[list[str]]:
 def said_readings(words: list[dict], say: str) -> list[str] | None:
     """Readings for each word when the sentence is spoken as `say`, or None if the two can't be lined up."""
     kana = "[ぁ-ゖァ-ヶー]+?"
-    pattern = "".join(f"({re.escape(w['s'].strip())}|{kana})" if re.search(f"[{KANJI}]", w["s"]) else f"({re.escape(w['s'].strip())})"
+    pattern = "".join(f"({re.escape(w['s'].strip())}|{kana})" if re.search(f"[{KANJI}{DIGITS}]", w["s"]) else f"({re.escape(w['s'].strip())})"
                       for w in words)
     m = re.fullmatch(pattern, re.sub(r"\s", "", say))
     if not m:
@@ -82,20 +85,46 @@ def said_readings(words: list[dict], say: str) -> list[str] | None:
     return [w["read"] if g == w["s"].strip() else hiragana(g) for w, g in zip(words, m.groups())]
 
 
+def same(surface: str, word: str) -> bool:
+    """Is this the word as written? OpenJTalk swaps some marks for others, such as - for −."""
+    if unicodedata.normalize("NFKC", surface) == unicodedata.normalize("NFKC", word):
+        return True
+    return len(surface) == len(word) and not any(c.isalnum() for c in surface + word)
+
+
+def number(sentence: str, i: int, words: list[dict]) -> tuple[int, int]:
+    """OpenJTalk spells numbers out: 2026 is 二 千 二 十 六, and ７日 is 七日. Where the number written at i ends, and how many words it takes up."""
+    m = NUMBER.match(sentence, i)
+    if not m:
+        return i, 0
+    for n, w in enumerate(words):
+        rest = re.sub(f"^[{NUMERALS}.．・]+", "", w["string"])
+        if rest == w["string"]:
+            return m.end(), n
+        if rest:
+            end = m.end() + len(rest)
+            return (end, n + 1) if same(sentence[m.end():end], rest) else (i, 0)
+    return m.end(), len(words)
+
+
 def tokens(sentence: str, say: str = "", fixes: dict[str, str] | None = None) -> list[dict]:
     """Words with reading, furigana and mora count. Their surfaces always join back to the sentence exactly."""
-    out, i = [], 0
-    for f in reading.words(sentence):
+    out, i, words = [], 0, reading.words(sentence)
+    while words:
         start = i
         while i < len(sentence) and sentence[i].isspace():
             i += 1
-        end = i + len(f["string"])
-        same = unicodedata.normalize("NFKC", sentence[i:end]) == unicodedata.normalize("NFKC", f["string"])
-        if not same:
-            return [{"s": sentence, "base": None, "read": "", "mora": 1, "ruby": [[sentence, ""]], "fixed": False}]
+        f = words[0]
+        end, used = i + len(f["string"]), 1
+        if not same(sentence[i:end], f["string"]):
+            end, used = number(sentence, i, words)
+            if not used:
+                i = start
+                break  # can't line up what's left, so it's shown without readings
+        took, words = words[:used], words[used:]
         word = f["pos"] != "記号" and bool(JAPANESE.search(f["string"]))
-        out.append({"s": sentence[start:end], "base": f["orig"] if word else None,
-                    "read": spelled(f) if word else "", "mora": f["mora_size"], "fixed": False})
+        out.append({"s": sentence[start:end], "base": f["orig"] if word and used == 1 else None,
+                    "read": "".join(map(spelled, took)) if word else "", "mora": sum(w["mora_size"] for w in took), "fixed": False})
         i = end
     if i < len(sentence):
         out.append({"s": sentence[i:], "base": None, "read": "", "mora": 0, "fixed": False})
