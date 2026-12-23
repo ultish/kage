@@ -1,0 +1,477 @@
+const $ = id => document.getElementById(id);
+const audio = new Audio();
+audio.preservesPitch = true;
+
+let doc = null, cur = 0, playing = false, run = 0, timer = 0, spans = [], edges = [], saving = Promise.resolve();
+const clips = new Map();
+
+async function api(path, options = {}) {
+  const res = await fetch('/api' + path, options);
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({}))).detail;
+    throw new Error(typeof detail === 'string' ? detail : `Something went wrong (${res.status}).`);
+  }
+  return res;
+}
+const send = (method, path, body) => api(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+/* Japanese outside the reader: shown at once, then furigana is filled in, one request per page. */
+const readings = new Map();
+let asking = null;
+function ja(text) {
+  const box = el('span', { lang: 'ja' }, text);
+  if (!/[\u3400-\u9fff々]/.test(text)) return box;
+  const fill = pieces => box.replaceChildren(...rubyNodes(pieces));
+  if (readings.has(text)) { fill(readings.get(text)); return box; }
+  if (!asking) { asking = []; setTimeout(ask); }
+  asking.push([text, fill]);
+  return box;
+}
+async function ask() {
+  const wanted = asking;
+  asking = null;
+  try {
+    const texts = [...new Set(wanted.map(w => w[0]))];
+    const got = await (await send('POST', '/ruby', { texts })).json();
+    texts.forEach((t, i) => readings.set(t, got[i]));
+    wanted.forEach(([t, fill]) => fill(readings.get(t)));
+  } catch { /* the plain text is already there */ }
+}
+const rubyNodes = pieces => pieces.map(([text, rt]) => rt ? el('ruby', {}, text, el('rt', {}, rt)) : text);
+
+const show = id => { for (const p of ['library', 'book', 'reader']) $(p).hidden = p !== id; };
+function confirmDelete(button, label, path, done) {
+  delete button.dataset.sure; button.textContent = label;
+  button.onclick = async () => {
+    if (!button.dataset.sure) { button.dataset.sure = 1; button.textContent = 'Really delete?'; return; }
+    try { await api(path, { method: 'DELETE' }); done(); } catch (e) { button.textContent = e.message; }
+  };
+}
+const cover = b => b.has_cover
+  ? el('img', { className: 'cover', src: `/api/books/${b.id}/cover`, alt: '', loading: 'lazy' })
+  : el('span', { className: `cover made c${b.id % 4}`, lang: 'ja', ariaHidden: 'true' }, el('span', {}, b.title));
+
+/* Library */
+async function showLibrary() {
+  stop();
+  doc = null;
+  show('library');
+  $('notice').textContent = '';
+  const [books, docs, recent] = await Promise.all(['/books', '/docs', '/recent'].map(async p => (await api(p)).json()));
+  $('hero-title').replaceChildren(ja(recent ? recent.book ?? recent.title : '何を読む？'));
+  $('hero-note').replaceChildren(...(!recent ? ['Add a book or some Japanese text to start shadowing.']
+    : [...(recent.book ? [ja(recent.title), ', sentence'] : ['Sentence']), ` ${recent.pos + 1} of ${recent.total}`]));
+  $('hero-go').hidden = !recent;
+  if (recent) $('hero-go').href = `#${recent.id}`;
+  $('books-section').hidden = !books.length; $('docs-section').hidden = !docs.length;
+  $('books').replaceChildren(...books.map(b => el('li', {}, el('a', { href: `#b${b.id}` }, cover(b), ja(b.title),
+    el('small', {}, ja(b.author)), el('small', {}, `${b.started} of ${b.chapters} chapters started`)))));
+  $('docs').replaceChildren(...docs.map(d => {
+    const link = el('a', { href: `#${d.id}` }, ja(d.title), el('small', { lang: 'en' }, `Sentence ${d.pos + 1} of ${d.total}`));
+    const del = el('button', { type: 'button' });
+    confirmDelete(del, 'Delete', `/docs/${d.id}`, showLibrary);
+    return el('li', {}, link, del);
+  }));
+}
+
+async function showBook(id) {
+  stop();
+  doc = null;
+  const b = await (await api(`/books/${id}`)).json();
+  $('book-info').replaceChildren(cover(b), el('div', { lang: 'ja' }, el('h1', {}, ja(b.title)),
+    ...[b.author, b.publisher, b.description].filter(Boolean).map(t => el('p', {}, ja(t)))));
+  $('chapters').replaceChildren(...b.chapters.map(c => {
+    const progress = c.pos === null ? `${c.chars.toLocaleString()} characters` : c.pos + 1 >= c.total ? 'Finished' : `Sentence ${c.pos + 1} of ${c.total}`;
+    const link = el('a', { href: `#b${id}` }, ja(c.title), el('small', { lang: 'en' }, progress));
+    link.onclick = async e => {
+      e.preventDefault();
+      try { location.hash = (await (await send('POST', `/chapters/${c.id}/open`, {})).json()).id; }
+      catch (err) { link.lastChild.textContent = err.message; }
+    };
+    return el('li', {}, link);
+  }));
+  confirmDelete($('delete-book'), 'Delete book', `/books/${id}`, () => { location.hash = ''; });
+  show('book');
+  scrollTo(0, 0);
+}
+
+$('open-add').onclick = () => $('add-dialog').showModal();
+$('close-add').onclick = () => $('add-dialog').close();
+$('pick').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  if (!file) return;
+  $('message').textContent = 'Reading file…';
+  try {
+    const form = new FormData(); form.append('file', file);
+    const got = await (await api('/extract', { method: 'POST', body: form })).json();
+    if (got.book_id) { $('message').textContent = ''; $('add-dialog').close(); location.hash = `b${got.book_id}`; }
+    else {
+      $('body').value = got.text; $('title').value = got.title;
+      $('message').textContent = 'Check the text, remove anything you don’t want read, then press Start.';
+    }
+  } catch (e) { $('message').textContent = e.message; }
+  $('file').value = '';
+};
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const { id } = await (await send('POST', '/docs', { title: $('title').value, text: $('body').value })).json();
+    $('add').reset(); $('message').textContent = ''; $('add-dialog').close();
+    location.hash = id;
+  } catch (err) { $('message').textContent = err.message; }
+};
+
+/* Reader */
+async function showDoc(id) {
+  stop();
+  doc = await (await api(`/docs/${id}`)).json();
+  clearClips();
+  show('reader'); $('word').hidden = true;
+  $('doc-title').replaceChildren(ja(doc.title));
+  const paras = new Map();
+  spans = doc.sentences.map((s, i) => {
+    const span = el('span', { className: 's' + (s.star ? ' starred' : '') }, s.text);
+    span.onclick = () => { if (i !== cur) go(i); };
+    if (!paras.has(s.para)) paras.set(s.para, el('p'));
+    paras.get(s.para).append(span);
+    return span;
+  });
+  $('text').replaceChildren(...paras.values());
+  doc.batches = new Set(); stopAfter = false;
+  showFurigana();
+  await select(Math.min(doc.pos, spans.length - 1));
+}
+
+async function select(i) {
+  spans[cur]?.classList.remove('now');
+  spans[cur]?.querySelector('.on')?.classList.remove('on');
+  cur = i;
+  const s = doc.sentences[i], span = spans[i];
+  span.classList.add('now');
+  span.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  $('say').value = s.say; $('note').value = s.note;
+  showStar(); setStatus(''); $('count').textContent = `${i + 1} of ${spans.length}`;
+  send('PATCH', `/docs/${doc.id}`, { pos: i }).catch(() => {});
+  if (!s.tokens) { s.tokens = await (await api(`/sentences/${s.id}/tokens`)).json(); }
+  if (!s.drawn) draw(i);
+  showPitch().catch(() => { $('pitch').hidden = true; });
+}
+
+/* Pitch: the high and low the voice is given, one box per mora. */
+let beats = [];
+function contour(moras) {
+  const drop = moras.findIndex(([, high], i) => high && moras[i + 1] && !moras[i + 1][1]);
+  const label = moras.map(m => m[0]).join('') + (drop < 0 ? ', no drop' : `, drops after ${moras[drop][0]}`);
+  const box = el('span', { className: 'contour', lang: 'ja', ariaLabel: label }, ...moras.map(([kana, high], i) =>
+    el('span', { className: (high ? 'hi' : 'lo') + (i && moras[i - 1][1] !== high ? ' turn' : '') }, kana)));
+  box.setAttribute('role', 'img');
+  return box;
+}
+/* Dictionary accent: the number of the mora after which the pitch drops, 0 for none. */
+function accent(kana, drop) {
+  const moras = kana.match(/[^ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ][ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]?/g) ?? [];
+  return moras.map((k, i) => [k, drop === 1 ? i === 0 : i > 0 && (!drop || i < drop)]);
+}
+async function showPitch() {
+  const box = $('pitch'), i = cur, s = doc.sentences[i];
+  beats = [];
+  if ($('show-pitch').getAttribute('aria-pressed') !== 'true') { box.hidden = true; return; }
+  s.pitch ??= await (await api(`/sentences/${s.id}/pitch`)).json();
+  if (doc?.sentences[cur] !== s) return;
+  box.replaceChildren(...s.pitch.map(p => contour(p.moras)));
+  box.hidden = !s.pitch.length;
+  box.scrollTop = 0;
+  const total = s.pitch.reduce((n, p, k) => n + p.moras.length + (p.pause && k < s.pitch.length - 1 ? 2.5 : 0), 0);
+  let at = 0;
+  s.pitch.forEach((p, k) => {
+    [...box.children[k].children].forEach(n => { beats.push({ n, from: at / total, to: (at + 1) / total }); at++; });
+    if (p.pause) at += 2.5;
+  });
+}
+function lightBeat(t) {
+  for (const b of beats) {
+    const on = t >= b.from && t < b.to;
+    if (on && !b.n.classList.contains('on')) {
+      const box = $('pitch'), top = b.n.parentElement.offsetTop - box.offsetTop;
+      if (top < box.scrollTop || top + b.n.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top - 8;
+    }
+    b.n.classList.toggle('on', on);
+  }
+}
+
+function draw(i) {
+  const s = doc.sentences[i];
+  s.drawn = true;
+  spans[i].replaceChildren(...s.tokens.map(t => {
+    const n = el('span', { className: 't' + (t.fixed ? ' fixed' : '') }, ...rubyNodes(t.ruby));
+    if (t.base) {
+      n.setAttribute('role', 'button'); n.tabIndex = 0;
+      n.onclick = ev => { if (doc.sentences[cur] === s) { ev.stopPropagation(); lookup(t); } };
+      n.onkeydown = ev => { if (ev.key === 'Enter') { ev.stopPropagation(); lookup(t); } };
+    }
+    return n;
+  }));
+}
+
+/* Furigana for the whole page is fetched in batches as sentences come into view. */
+const BATCH = 20;
+const seen = new IntersectionObserver(entries => {
+  for (const e of entries) if (e.isIntersecting && doc) fill(Math.floor(spans.indexOf(e.target) / BATCH) * BATCH);
+}, { rootMargin: '600px' });
+async function fill(start) {
+  const d = doc;
+  if (start < 0 || d.batches.has(start) || $('furigana').value !== 'all') return;
+  d.batches.add(start);
+  try {
+    const got = await (await api(`/docs/${d.id}/tokens?start=${start}&n=${BATCH}`)).json();
+    if (doc !== d) return;
+    got.forEach((tokens, k) => { const s = d.sentences[start + k]; if (!s.drawn) { s.tokens = tokens; draw(start + k); } });
+  } catch { d.batches.delete(start); }
+}
+function showFurigana() {
+  document.body.dataset.furigana = $('furigana').value;
+  seen.disconnect();
+  if (doc && $('furigana').value === 'all') spans.forEach(x => seen.observe(x));
+}
+async function redraw(everywhere) {
+  const i = cur;
+  clearClips();
+  doc.sentences.forEach((s, k) => { if (everywhere || k === i) { s.tokens = s.pitch = null; s.drawn = false; } });
+  if (everywhere) { doc.batches.clear(); readings.clear(); $('doc-title').replaceChildren(ja(doc.title)); }
+  await select(i);
+  showFurigana();
+}
+
+function clip(i) {
+  const s = doc.sentences[i], key = `${s.id}|${$('voice').value}|${s.say}`;
+  if (!clips.has(key)) {
+    const p = saving.then(() => api(`/sentences/${s.id}/audio?voice_name=${$('voice').value}`)).then(async res => {
+      const [start, end] = res.headers.get('X-Speech').split(',').map(Number);
+      return { url: URL.createObjectURL(await res.blob()), start, end };
+    });
+    p.catch(() => clips.delete(key));
+    clips.set(key, p);
+    if (clips.size > 40) { const [k, old] = clips.entries().next().value; clips.delete(k); old.then(c => URL.revokeObjectURL(c.url), () => {}); }
+  }
+  return clips.get(key);
+}
+function clearClips() { for (const p of clips.values()) p.then(c => URL.revokeObjectURL(c.url), () => {}); clips.clear(); }
+
+/* Word timing is estimated from mora counts; Woof doesn't report real timings. */
+function wordEdges(s, c) {
+  const last = s.tokens.findLastIndex(t => t.mora);
+  const weights = s.tokens.map((t, i) => t.mora || (i < last && /[、,。！？!?…]/.test(t.s) ? 2.5 : 0));
+  const total = weights.reduce((a, b) => a + b, 0) || 1;
+  let sum = 0;
+  return weights.map(w => c.start + (c.end - c.start) * (sum += w) / total);
+}
+
+const setPlaying = on => { playing = on; $('play').classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); };
+const setStatus = t => { $('status').textContent = t; };
+const showStopping = () => setStatus(stopAfter ? 'Stopping after this sentence' : '');
+
+/* finished: the voice reached the end of this sentence. held: paused partway through it.
+   auto: this sentence started by itself. stopAfter: stop when the voice next finishes. */
+let clipNow = null, finished = false, held = false, auto = false, stopAfter = false;
+
+function halt() { run++; clearTimeout(timer); audio.pause(); setPlaying(false); setStatus(''); }
+function stop() { halt(); finished = held = false; clipNow = null; }
+function pause() {
+  if (!playing) return;
+  held = !!clipNow && !finished;
+  halt();
+}
+
+async function playCurrent() {
+  stop();
+  const me = run;
+  setPlaying(true);
+  const waiting = setTimeout(() => me === run && setStatus('Making audio…'), 250);
+  try {
+    const s = doc.sentences[cur], c = await clip(cur);
+    if (me !== run) return;
+    if (s.tokens) edges = wordEdges(s, c);
+    audio.src = c.url;
+    clipNow = c;
+    await start(me);
+    for (const n of [1, 2]) if (cur + n < spans.length) clip(cur + n).catch(() => {});
+  } catch (e) { failed(e, me); } finally { clearTimeout(waiting); }
+}
+function resume() {
+  held = false;
+  setPlaying(true);
+  const me = ++run;
+  start(me).catch(e => failed(e, me));
+}
+async function start(me) {
+  showStopping();
+  audio.playbackRate = Number($('speed').value);
+  await audio.play();
+  requestAnimationFrame(function mark() {
+    if (me !== run || audio.ended) return;
+    const k = audio.currentTime < clipNow.start ? -1 : edges.findIndex(t => audio.currentTime < t);
+    const words = spans[cur].children;
+    for (let i = 0; i < words.length; i++) words[i].classList.toggle('on', i === k);
+    lightBeat((audio.currentTime - clipNow.start) / (clipNow.end - clipNow.start));
+    requestAnimationFrame(mark);
+  });
+}
+function failed(e, me) {
+  if (me === run) { setPlaying(false); setStatus(e.name === 'NotAllowedError' ? 'Press play to continue.' : e.message); }
+}
+
+audio.onended = () => {
+  if (!playing) return;
+  spans[cur].querySelector('.on')?.classList.remove('on');
+  lightBeat(-1);
+  finished = true; auto = false;
+  const me = run, mode = $('mode').value;
+  if (stopAfter || mode === 'one') { stopAfter = false; halt(); return setStatus('Your turn'); }
+  const then = (ms, fn) => { timer = setTimeout(() => me === run && fn(), ms); };
+  if (mode === 'loop') return then(500, playCurrent);
+  const advance = () => { if (cur + 1 < spans.length) go(cur + 1, true); else { stop(); setStatus('End of text'); } };
+  if (mode === 'echo') { setStatus('Your turn'); return then(audio.duration / audio.playbackRate * 1000 * 1.2 + 400, advance); }
+  then(250, advance);
+};
+
+async function go(i, byItself = false) {
+  if (i < 0 || i >= spans.length) return;
+  stop();
+  auto = byItself;
+  const me = run;
+  setPlaying(true);
+  try { await select(i); } catch (e) { setStatus(e.message); }
+  if (me === run) playCurrent();
+}
+function toggle() {
+  if (playing) pause();
+  else if (held) resume();
+  else if (finished && $('mode').value !== 'loop' && cur + 1 < spans.length) go(cur + 1);
+  else playCurrent();
+}
+/* If the next sentence has only just started by itself, "repeat" means the one before it. */
+function repeat() {
+  const justStarted = auto && playing && (!clipNow || audio.currentTime - clipNow.start < .6);
+  if (justStarted) go(cur - 1); else { auto = false; playCurrent(); }
+}
+function stopAtEnd() {
+  if (playing && finished) return pause();
+  if (playing) { stopAfter = !stopAfter; showStopping(); } else { stopAfter = true; toggle(); }
+}
+
+function fixForm(t) {
+  const word = t.s.trim(), input = el('input', { lang: 'ja', value: t.read, maxLength: 50, autocomplete: 'off', id: 'reading' });
+  const note = el('small', { role: 'status' });
+  const put = async (reading, everywhere) => {
+    try {
+      await api(`/sentences/${doc.sentences[cur].id}/fix`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ word, reading, everywhere }) });
+      await redraw(everywhere || !reading);
+      $('word').hidden = true;
+      playCurrent();
+    } catch (e) { note.textContent = e.message; }
+  };
+  const button = (label, act) => el('button', { type: 'button', onclick: act }, label);
+  const form = el('form', { className: 'fix' }, el('label', { htmlFor: 'reading' }, `Read ${word} as`), input,
+    button('Fix here', () => put(input.value, false)), button('Fix everywhere', () => put(input.value, true)),
+    ...(t.fixed ? [button('Undo fix', () => put('', false))] : []), note);
+  form.onsubmit = e => { e.preventDefault(); put(input.value, false); };
+  return form;
+}
+
+async function lookup(t) {
+  pause();
+  const box = $('word');
+  const close = el('button', { type: 'button' }, 'Close');
+  close.onclick = () => { box.hidden = true; };
+  try {
+    const entries = await (await api('/word?' + new URLSearchParams({ base: t.base, read: t.read }))).json();
+    box.replaceChildren(close, el('h3', { lang: 'ja' }, t.base), fixForm(t), ...(entries.length ? entries.flatMap(e => [
+      el('p', { className: 'accents', lang: 'ja' }, ...(e.pitch !== '' ? e.pitch.split(',').map(n => contour(accent(e.reading, Number(n)))) : [e.reading])),
+      ...e.senses.map(x => el('p', {}, x.glosses, ' ', el('small', {}, x.pos))),
+    ]) : [el('p', {}, 'Not in the dictionary.')]));
+  } catch (e) { box.replaceChildren(close, el('p', {}, e.message)); }
+  box.hidden = false;
+}
+
+function showStar() {
+  const on = !!doc.sentences[cur].star;
+  $('star').setAttribute('aria-pressed', on);
+  spans[cur].classList.toggle('starred', on);
+}
+function save(s, patch) {
+  Object.assign(s, patch);
+  saving = saving.then(() => send('PATCH', `/sentences/${s.id}`, patch)).catch(e => setStatus(`Not saved: ${e.message}`));
+}
+
+$('back').onclick = () => { location.hash = doc?.book_id ? `b${doc.book_id}` : ''; };
+$('play').onclick = toggle;
+$('replay').onclick = repeat;
+$('prev').onclick = () => go(cur - 1);
+$('next').onclick = () => go(cur + 1);
+$('star').onclick = () => { const s = doc.sentences[cur]; save(s, { star: !s.star }); showStar(); };
+$('say').onchange = async () => {
+  stop(); save(doc.sentences[cur], { say: $('say').value });
+  await saving;
+  redraw(false).catch(e => setStatus(e.message));
+};
+$('note').onchange = () => save(doc.sentences[cur], { note: $('note').value });
+$('speed').onchange = () => { audio.playbackRate = Number($('speed').value); };
+$('voice').onchange = () => { if (playing) playCurrent(); else held = false; };
+$('furigana').onchange = showFurigana;
+$('show-pitch').onclick = () => {
+  const on = $('show-pitch').getAttribute('aria-pressed') !== 'true';
+  $('show-pitch').setAttribute('aria-pressed', on); localStorage.setItem('pitch', on);
+  showPitch().catch(e => setStatus(e.message));
+};
+$('hide').onclick = () => $('hide').setAttribute('aria-pressed', $('text').classList.toggle('hide-text'));
+$('more').onclick = () => { $('details').hidden = !$('details').hidden; $('more').setAttribute('aria-expanded', !$('details').hidden); };
+
+for (const id of ['mode', 'speed', 'voice', 'furigana']) {
+  const saved = localStorage.getItem(id);
+  if (saved && [...$(id).options].some(o => o.value === saved)) $(id).value = saved;
+  $(id).addEventListener('change', () => { localStorage.setItem(id, $(id).value); $(id).blur(); });
+}
+/* Keyboard */
+function choose(id, step, wrap) {
+  const list = $(id), n = list.options.length, i = list.selectedIndex + step;
+  list.selectedIndex = wrap ? (i + n) % n : Math.min(n - 1, Math.max(0, i));
+  list.dispatchEvent(new Event('change'));
+  setStatus(id === 'speed' ? `Speed ${list.value}` : list.selectedOptions[0].text);
+}
+let beforeLoop = 'listen';
+function toggleLoop() {
+  const mode = $('mode');
+  if (mode.value === 'loop') mode.value = beforeLoop; else { beforeLoop = mode.value; mode.value = 'loop'; }
+  mode.dispatchEvent(new Event('change'));
+  setStatus(mode.selectedOptions[0].text);
+}
+function writeNote() { pause(); if ($('details').hidden) $('more').click(); $('note').focus(); }
+function closePanels() { $('word').hidden = true; if (!$('details').hidden) $('more').click(); }
+const KEYS = {
+  ' ': toggle, r: repeat, e: stopAtEnd, l: toggleLoop, m: () => choose('mode', 1, true),
+  ArrowLeft: () => go(cur - 1), ArrowRight: () => go(cur + 1),
+  '[': () => choose('speed', -1), ']': () => choose('speed', 1),
+  f: () => choose('furigana', 1, true), h: () => $('hide').click(), s: () => $('star').click(),
+  p: () => $('show-pitch').click(), n: writeNote, Escape: closePanels, '?': () => $('keys').showModal(),
+};
+$('show-pitch').setAttribute('aria-pressed', localStorage.getItem('pitch') !== 'false');
+document.addEventListener('keydown', e => {
+  if (!doc || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if (e.target.closest('input, textarea, select')) { if (e.key === 'Escape' && !e.isComposing) e.target.blur(); return; }
+  const key = e.key.length > 1 ? e.key : e.key.toLowerCase();
+  if (!Object.hasOwn(KEYS, key)) return;
+  e.preventDefault();
+  if (!e.repeat || key.startsWith('Arrow')) KEYS[key]();
+});
+$('show-keys').onclick = () => $('keys').showModal();
+$('close-keys').onclick = () => $('keys').close();
+
+const route = () => {
+  const [, isBook, id] = location.hash.match(/^#(b?)(\d+)$/) ?? [];
+  (id ? (isBook ? showBook : showDoc)(id) : showLibrary()).catch(e => { stop(); doc = null; show('library'); $('notice').textContent = e.message; });
+};
+showFurigana();
+addEventListener('hashchange', route);
+route();

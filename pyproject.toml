@@ -1,0 +1,23 @@
+[project]
+name = "kage"
+version = "0.1.0"
+description = "Japanese shadowing practice from text or PDF"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi",
+  "uvicorn",
+  "python-multipart",
+  "pypdfium2",
+  "numpy>=1.24",
+  "pyopenjtalk-plus[tsqyomi,onnxruntime]>=0.4.1.post11",
+  "mobi>=0.4.1",
+]
+
+[dependency-groups]
+dev = ["pytest", "httpx"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

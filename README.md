@@ -1,0 +1,30 @@
+# Kage
+
+Shadowing practice: paste Japanese text or open a PDF, EPUB, MOBI or text file, then listen and repeat sentence by sentence.
+
+    ./scripts/setup.sh                       # once: voice model, dictionaries, Python packages
+    uv run uvicorn app:app --port 8792       # http://localhost:8792
+    uv run pytest
+
+- `text.py` PDF extraction, sentence splitting, word tokens
+- `books.py` EPUB and MOBI chapters, without furigana
+- `reading.py` how words are read, shared by the voice, furigana and lookup
+- `voice.py` speech and its on-disk cache
+- `app.py` API; `static/` interface (no build step)
+- `data/` your books, texts and notes (`kage.sqlite`), cached audio, and dictionaries copied from Lumi (not in git)
+
+Keys: press `?` in the reader for the list. Space pauses and resumes, R repeats, E stops at the end of the sentence.
+
+The pitch line shows the high and low given to the voice. The accent on a looked-up word comes from the dictionary, so the two can differ.
+
+Word highlighting is estimated from mora counts, because the voice model doesn't report word timings.
+Scanned PDFs aren't supported; there is no OCR.
+Copy-protected (DRM) books can't be opened.
+
+Readings come from [pyopenjtalk-plus](https://github.com/tsukumijima/pyopenjtalk-plus) (MIT) with its context model
+[tsqyomi](https://huggingface.co/Aivis-Project/tsqyomi-models) (MIT). Tap a word to correct one.
+
+The voice is [Underdog Woof Japanese](https://huggingface.co/LoyalAI/Underdog-Woof-Japanese), CC BY-NC 4.0:
+non-commercial use only, with credit to Underdog.
+
+The heading and reading font is [Kaisei Decol](https://fonts.google.com/specimen/Kaisei+Decol) (OFL 1.1, `static/fonts/LICENSE`).

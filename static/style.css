@@ -1,0 +1,133 @@
+:root {
+  --night: #241c4a; --dusk: #3a2f6b; --lilac: #c9beeb; --sun: #ffc62e; --lamp: #fff1b0; --coral: #f2603c; --hill: #e79a2b; --olive: #75632f;
+  --serif: "Kaisei Decol", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--night); color: var(--night); font: 1rem/1.5 "Hiragino Sans", "Hiragino Kaku Gothic ProN", system-ui, sans-serif; }
+h1, h2, p { margin: 0; }
+h1, h2 { font-family: var(--serif); font-weight: 700; line-height: 1.2; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button, .go { min-height: 44px; min-width: 44px; padding: .5rem 1.1rem; border: 0; border-radius: 99px; background: none; cursor: pointer; }
+.ink { background: var(--night); color: var(--lamp); font-weight: 700; }
+.go { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 1.75rem; background: var(--coral); color: #1b1338; font-size: 1.1rem; font-weight: 700; text-decoration: none; }
+:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+.wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding-inline: max(20px, env(safe-area-inset-left)); }
+.top { display: flex; align-items: center; gap: .75rem; }
+.top button { margin-left: auto; white-space: nowrap; }
+.i { width: 24px; height: 24px; display: block; fill: none; }
+
+.hero { position: relative; overflow: hidden; background: var(--sun); min-height: max(500px + max(0px, (800px - 100vw) * .5), 30vw + 40px); }
+.hero .wrap { position: relative; z-index: 1; }
+.hero .top { padding-top: 20px; }
+.hero h1 { font-size: 1.75rem; }
+.hero .top img { flex: none; }
+#hero-title { max-width: 11em; margin-top: 1.5rem; font: 700 clamp(2.25rem, 5vw, 4rem)/1.2 var(--serif); overflow-wrap: anywhere; }
+#hero-note { margin: .6rem 0 1.4rem; font-size: 1.1rem; max-width: 30rem; }
+#notice { margin-top: .75rem; font-weight: 700; }
+.scene { position: absolute; bottom: -70px; left: min(0px, calc((100vw - 1280px) * .783)); width: max(100%, 1280px); height: auto; }
+.night { background: var(--night); color: var(--lamp); padding-block: .5rem 4rem; }
+.night h2 { font-size: 1.75rem; margin: 0 0 1.25rem; }
+.night section + section { margin-top: 3rem; }
+
+#books { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2rem 1.75rem; }
+#books a { display: block; color: inherit; text-decoration: none; font-weight: 700; overflow-wrap: anywhere; }
+#books small { display: block; color: var(--lilac); font-weight: 400; font-size: .9rem; }
+.cover { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; margin-bottom: .75rem; border-radius: 4px 12px 12px 4px; overflow: hidden; }
+.made { background: center / cover; padding: 7% 8%; container-type: inline-size; }
+.made span { display: block; height: 88%; margin-left: auto; width: fit-content; max-width: 3.2em; writing-mode: vertical-rl; font: 700 14cqw/1.25 var(--serif); overflow: hidden; color: var(--night); }
+.c0 { background-image: url(art/cover0.svg); } .c1 { background-image: url(art/cover1.svg); } .c2 { background-image: url(art/cover2.svg); } .c3 { background-image: url(art/cover3.svg); }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; align-items: center; gap: .75rem; border-top: 1px solid var(--dusk); }
+.list a { flex: 1; padding: .9rem 0; color: inherit; text-decoration: none; font-weight: 700; overflow-wrap: anywhere; }
+.list small { display: block; color: var(--lilac); font-weight: 400; font-size: .9rem; }
+.list button, #delete-book { background: var(--dusk); }
+#delete-book { margin-top: 2rem; }
+
+dialog { width: min(40rem, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 0; border-radius: 24px; padding: 1.5rem; background: var(--lamp); color: var(--night); }
+dialog::backdrop { background: rgb(36 28 74 / .75); }
+#add { display: grid; gap: .75rem; }
+#add h2 { font-size: 1.5rem; }
+textarea, input, select { width: 100%; padding: .6rem .8rem; border: 2px solid var(--night); border-radius: 12px; background: #fffbea; font-size: 1rem; }
+
+#book { background: var(--sun); min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
+.back { display: inline-flex; align-items: center; gap: .25rem; min-height: 44px; margin: 14px 0 6px -6px; color: inherit; text-decoration: none; font-weight: 700; }
+#book-info { display: grid; grid-template-columns: clamp(110px, 24vw, 180px) 1fr; gap: 1.5rem; padding-bottom: 2rem; }
+#book .cover { box-shadow: 0 0 0 3px var(--night); }
+#book-info h1 { font-size: clamp(1.6rem, 4vw, 2.75rem); overflow-wrap: anywhere; }
+#book-info p { margin-top: .5rem; max-width: 42rem; white-space: pre-line; }
+#book .night { padding-top: 2rem; }
+
+#reader { height: 100dvh; display: grid; grid-template-rows: auto 1fr auto auto auto; color: var(--lamp); background: var(--night); }
+#reader header { display: flex; align-items: center; gap: .25rem; padding: .4rem 1rem .4rem .5rem; }
+#reader header h2 { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#back { padding: 10px; flex: none; }
+#count { margin-left: auto; padding-left: .75rem; white-space: nowrap; color: var(--lilac); }
+#stage { width: min(100% - 24px, 60rem); margin-inline: auto; min-height: 0; display: grid; grid-template-rows: 1fr auto; background: var(--lamp); color: var(--olive); border-radius: 24px 24px 0 0; overflow: hidden; }
+#text { overflow-y: auto; min-height: 0; padding: 1.5rem clamp(1.25rem, 6vw, 4rem) 0; font: 400 1.45rem/2.15 var(--serif); overflow-wrap: anywhere; mask-image: linear-gradient(#000 calc(100% - 32px), transparent); }
+#text::after { content: ""; display: block; height: 30vh; }
+#text p { margin: 0 0 1rem; }
+.s { cursor: pointer; }
+.s.now { color: var(--night); font-weight: 700; }
+.s.starred { text-decoration: underline dotted var(--coral) 2px; text-underline-offset: .35em; }
+.t { border-radius: .2em; }
+.t.fixed { text-decoration: underline solid var(--hill) 2px; text-underline-offset: .3em; }
+rt { padding-inline: .2em; font-size: .48em; font-weight: 400; user-select: none; -webkit-user-select: none; }
+[data-furigana=off] rt, [data-furigana=now] .s:not(.now) rt { display: none; }
+.t.on { background: var(--sun); }
+.t[role=button]:hover { background: rgb(255 198 46 / .45); }
+.hide-text .s { filter: blur(.4em); }
+#hill { position: relative; height: clamp(84px, 17vh, 150px); background: url(art/hill.svg) bottom / 100% 48% no-repeat; }
+#hill img { position: absolute; right: 7%; bottom: 11%; height: 88%; }
+#pitch { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem .9rem; max-height: 7.2rem; overflow-y: auto; padding: .75rem max(1rem, 50% - 30rem) .35rem; font-size: 1.15rem; }
+.contour { display: inline-flex; color: var(--lamp); line-height: 1; }
+.contour span { padding: .38em .14em; border: 0 solid var(--coral); }
+.contour .hi { border-top-width: 3px; }
+.contour .lo { border-bottom-width: 3px; }
+.contour .turn { border-left-width: 3px; }
+.contour .on { background: var(--sun); color: var(--night); }
+.accents { display: flex; flex-wrap: wrap; gap: .75rem; }
+#word { max-height: 34vh; overflow-y: auto; padding: 1rem max(1.25rem, 50% - 28rem); background: var(--dusk); }
+#word h3 { margin: 0; font: 700 1.4rem/1.3 var(--serif); }
+.fix { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0 .9rem; }
+.fix input { width: 9rem; color: var(--night); }
+#word .fix button { float: none; background: var(--night); color: var(--lamp); }
+#word p { margin: .25rem 0; }
+#word small { color: var(--lilac); }
+#word button { float: right; background: var(--lamp); color: var(--night); }
+footer { padding: .5rem 1rem calc(.9rem + env(safe-area-inset-bottom)); }
+#status { min-height: 1.5em; margin-bottom: .35rem; text-align: center; font: 700 1.2rem/1.5 var(--serif); }
+.transport { display: flex; align-items: center; justify-content: space-between; max-width: 24rem; margin: 0 auto; }
+.transport button { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; }
+.transport #play { width: 76px; height: 76px; background: var(--sun); color: var(--night); }
+#play .i { width: 36px; height: 36px; }
+#play .on-play, #play.playing .on-pause { display: none; }
+#play.playing .on-play { display: block; }
+#star[aria-pressed=true] { color: var(--sun); }
+#star[aria-pressed=true] .i { fill: currentColor; }
+.options { display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: .5rem .6rem; margin-top: .75rem; font-size: .9rem; }
+.options label { display: flex; align-items: center; gap: .4rem; }
+.options select { width: auto; min-height: 44px; padding: .3rem .5rem; border: 0; background: var(--dusk); color: var(--lamp); }
+.options button { background: var(--dusk); }
+.options button[aria-pressed=true], .options button[aria-expanded=true] { background: var(--lamp); color: var(--night); }
+#details { display: grid; gap: .6rem; max-width: 40rem; margin: 0 auto .5rem; }
+#details input, #details textarea { color: var(--night); }
+@media (max-height: 640px) { #hill { display: none; } }
+#reader:has(#details:not([hidden]), #word:not([hidden])) #hill { display: none; }
+@media (max-width: 480px) { #text { font-size: 1.3rem; } .options label { font-size: 0; gap: 0; } .options select { font-size: 1rem; max-width: 10.5rem; } }
+#keys h2 { font-size: 1.5rem; }
+#keys dl { margin: 1rem 0 0; }
+#keys dl div { display: grid; grid-template-columns: 6rem 1fr; align-items: baseline; padding: .4rem 0; }
+#keys dd { margin: 0; }
+kbd { display: inline-block; min-width: 1.9rem; padding: .1rem .5rem; border-radius: 6px; background: var(--night); color: var(--lamp); font: inherit; font-weight: 700; text-align: center; }
+@media (hover: none) { #show-keys { display: none; } }
+/* Titles keep room for furigana, so nothing jumps when it arrives. The hero's text stays above the hill, or on narrow screens above the moon. */
+#hero-title { line-height: 1.5; }
+#hero-note, #books a, .list a, #book-info p { line-height: 1.85; }
+#book-info h1 { line-height: 1.5; }
+#reader header h2 { line-height: 1.9; }
+.hero { padding-bottom: max(150px, 11.5vw); }
+@media (max-width: 800px) { .hero { padding-bottom: 350px; } }
+#hero-title, #book-info h1, #books a, .list a, #hero-note { word-break: auto-phrase; }
+@media (max-width: 480px) { #reader:has(#pitch:not([hidden])) #hill { height: 60px; } }

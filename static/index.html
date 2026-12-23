@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFC62E">
+<title>Kage</title>
+<link rel="icon" href="art/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="art/icon-180.png">
+<link rel="stylesheet" href="fonts/kaisei.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12.500-7.500z" fill="currentColor"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4.500v16H6zM13.500 4H18v16h-4.500z" fill="currentColor"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5v14L8 12zM5 5h2v14H5z" fill="currentColor"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5v14l10-7zM17 5h2v14h-2z" fill="currentColor"/></symbol><symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1 5.900L12 16.900 6.800 19.700l1-5.900L3.500 9.700l5.900-.800z" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+<main id="library">
+  <div class="hero">
+    <div class="top wrap"><img src="art/logo.svg" alt="" width="56" height="56"><h1>Kage</h1><button id="open-add" class="ink">Add a book or text</button></div>
+    <div class="wrap">
+      <p id="hero-title" lang="ja"></p>
+      <p id="hero-note"></p>
+      <a id="hero-go" class="go" href="#">Keep shadowing</a>
+      <p id="notice" role="alert"></p>
+    </div>
+    <img class="scene" src="art/hero.svg" alt="">
+  </div>
+  <div class="night"><div class="wrap">
+    <section id="books-section" hidden><h2>Your shelf</h2><ul id="books"></ul></section>
+    <section id="docs-section" hidden><h2>Texts</h2><ul id="docs" class="list"></ul></section>
+  </div></div>
+</main>
+
+<dialog id="add-dialog" aria-labelledby="add-title">
+  <form id="add">
+    <div class="top"><h2 id="add-title">Add a book or text</h2><button type="button" id="close-add">Close</button></div>
+    <button type="button" id="pick" class="ink">Open a book, PDF or text file</button>
+    <input type="file" id="file" accept=".pdf,.epub,.mobi,.azw3,.txt" hidden>
+    <label for="body">Or paste Japanese text</label>
+    <textarea id="body" lang="ja" rows="8" ></textarea>
+    <label for="title">Title (optional)</label>
+    <input id="title" maxlength="200" autocomplete="off">
+    <button class="go">Start</button>
+    <p id="message" role="status"></p>
+  </form>
+</dialog>
+
+<main id="book" hidden>
+  <div class="wrap"><a class="back" href="#"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg>Library</a><div id="book-info"></div></div>
+  <div class="night"><div class="wrap"><h2>Chapters</h2><ol id="chapters" class="list"></ol><button id="delete-book" type="button">Delete book</button></div></div>
+</main>
+
+<main id="reader" hidden>
+  <header><button id="back" aria-label="Back"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></button><h2 id="doc-title" lang="ja"></h2><span id="count"></span></header>
+  <div id="stage"><article id="text" lang="ja"></article><div id="hill" aria-hidden="true"><img src="art/fox-shadow.svg" alt=""></div></div>
+  <div id="pitch" hidden></div>
+  <section id="word" hidden aria-live="polite"></section>
+  <footer>
+    <div id="details" hidden>
+      <label>Say it as <input id="say" lang="ja" maxlength="1000" placeholder="Write the whole sentence how it should sound"></label>
+      <label>Note <textarea id="note" rows="2" maxlength="5000"></textarea></label>
+    </div>
+    <p id="status" role="status"></p>
+    <div class="transport">
+      <button id="prev" aria-label="Previous sentence" title="Previous sentence (←)"><svg class="i " aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button id="replay" aria-label="Replay sentence" title="Replay sentence (R)"><svg class="i " aria-hidden="true"><use href="#i-replay"/></svg></button>
+      <button id="play" aria-label="Play" title="Play or pause (Space)"><svg class="i on-pause" aria-hidden="true"><use href="#i-play"/></svg><svg class="i on-play" aria-hidden="true"><use href="#i-pause"/></svg></button>
+      <button id="next" aria-label="Next sentence" title="Next sentence (→)"><svg class="i " aria-hidden="true"><use href="#i-next"/></svg></button>
+      <button id="star" aria-label="Mark as hard" title="Mark as hard (S)" aria-pressed="false"><svg class="i " aria-hidden="true"><use href="#i-star"/></svg></button>
+    </div>
+    <div class="options">
+      <label>Mode <select id="mode">
+        <option value="listen">Listen</option><option value="echo">Echo (gap to repeat)</option><option value="loop">Loop sentence</option><option value="one">One sentence at a time</option>
+      </select></label>
+      <label>Speed <select id="speed"><option>0.6</option><option>0.75</option><option>0.9</option><option selected>1</option><option>1.15</option><option>1.3</option></select></label>
+      <label>Voice <select id="voice"><option value="misa">Misa</option><option value="mikasa">Mikasa</option></select></label>
+      <select id="furigana" aria-label="Furigana"><option value="off">No furigana</option><option value="now" selected>Furigana: this sentence</option><option value="all">Furigana: all</option></select>
+      <button id="show-pitch" aria-pressed="true">Pitch</button>
+      <button id="hide" aria-pressed="false">Hide text</button>
+      <button id="more" aria-expanded="false" aria-controls="details">Fix / note</button>
+      <button id="show-keys">Shortcuts</button>
+    </div>
+  </footer>
+</main>
+<dialog id="keys" aria-labelledby="keys-title">
+  <div class="top"><h2 id="keys-title">Keyboard shortcuts</h2><button id="close-keys">Close</button></div>
+  <dl>
+    <div><dt><kbd>Space</kbd></dt><dd>Pause, then carry on from the same spot</dd></div>
+    <div><dt><kbd>R</kbd></dt><dd>Repeat this sentence, or the one that just finished</dd></div>
+    <div><dt><kbd>E</kbd></dt><dd>Stop at the end of this sentence</dd></div>
+    <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous or next sentence</dd></div>
+    <div><dt><kbd>L</kbd></dt><dd>Loop this sentence, on or off</dd></div>
+    <div><dt><kbd>M</kbd></dt><dd>Change mode</dd></div>
+    <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Slower or faster</dd></div>
+    <div><dt><kbd>F</kbd></dt><dd>Change furigana</dd></div>
+    <div><dt><kbd>P</kbd></dt><dd>Show or hide pitch</dd></div>
+    <div><dt><kbd>H</kbd></dt><dd>Hide or show the text</dd></div>
+    <div><dt><kbd>S</kbd></dt><dd>Mark as hard</dd></div>
+    <div><dt><kbd>N</kbd></dt><dd>Write a note</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Leave a text box, or close a panel</dd></div>
+    <div><dt><kbd>?</kbd></dt><dd>Show this list</dd></div>
+  </dl>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
