@@ -121,24 +121,38 @@ async function showLibrary() {
   }));
 }
 
+/* The chapter to carry on with: the one read last or, once that's finished, the one after it. */
+const isDone = c => c.pos !== null && c.pos + 1 >= c.total;
+function upTo(chapters) {
+  const last = chapters.reduce((a, c) => c.opened && (!a || c.opened > a.opened) ? c : a, null);
+  return last && isDone(last) ? chapters[chapters.indexOf(last) + 1] ?? last : last;
+}
 async function showBook(id) {
   stop();
   doc = null;
   const b = await (await api(`/books/${id}`)).json();
   $('book-info').replaceChildren(cover(b), el('div', { lang: 'ja' }, el('h1', {}, ja(b.title)),
     ...[b.author, b.publisher, b.description].filter(Boolean).map(t => el('p', {}, ja(t)))));
+  const open = c => async e => {
+    e.preventDefault();
+    try { location.hash = (await (await send('POST', `/chapters/${c.id}/open`, {})).json()).id; }
+    catch (err) { e.target.closest('a').lastChild.textContent = err.message; }
+  };
+  const progress = c => c.pos === null ? `${c.chars.toLocaleString()} characters` : isDone(c) ? 'Finished' : `Sentence ${c.pos + 1} of ${c.total}`;
+  const here = upTo(b.chapters);
+  if (here) {
+    $('book-info').lastChild.append(el('p', { className: 'up-to' }, el('small', { lang: 'en' }, here.pos === null ? 'Up next' : 'You’re up to'), el('b', {}, ja(here.title)), el('small', { lang: 'en' }, progress(here)),
+      el('a', { className: 'go', href: `#b${id}`, lang: 'en', onclick: open(here) }, 'Keep shadowing')));
+  }
   const rating = el('section', { className: 'rating' });
   $('book-info').lastChild.append(rating);
   withDifficulty(b.id, rating, onBook(b.title.replace(/[（(].*/, '').trim()));
   $('chapters').replaceChildren(...b.chapters.map(c => {
-    const progress = c.pos === null ? `${c.chars.toLocaleString()} characters` : c.pos + 1 >= c.total ? 'Finished' : `Sentence ${c.pos + 1} of ${c.total}`;
-    const link = el('a', { href: `#b${id}` }, ja(c.title), el('small', { lang: 'en' }, progress));
-    link.onclick = async e => {
-      e.preventDefault();
-      try { location.hash = (await (await send('POST', `/chapters/${c.id}/open`, {})).json()).id; }
-      catch (err) { link.lastChild.textContent = err.message; }
-    };
-    return el('li', {}, link);
+    const link = el('a', { href: `#b${id}`, onclick: open(c) }, ja(c.title), el('small', { lang: 'en' }, (c === here ? (c.pos === null ? 'Up next. ' : 'You’re here. ') : '') + progress(c)));
+    const row = el('li', { className: c === here ? 'here' : isDone(c) ? 'done' : '' }, link);
+    if (c === here) link.setAttribute('aria-current', 'true');
+    if (c.pos !== null && !isDone(c)) row.append(el('progress', { max: c.total, value: c.pos + 1, ariaLabel: progress(c) }));
+    return row;
   }));
   confirmDelete($('delete-book'), 'Delete book', `/books/${id}`, () => { location.hash = ''; });
   show('book');
@@ -190,7 +204,7 @@ async function showDoc(id, at) {
   stop();
   doc = await (await api(`/docs/${id}`)).json();
   clearClips();
-  show('reader'); $('word').hidden = true;
+  show('reader'); closeWord(); hidePeek();
   $('doc-title').replaceChildren(ja(doc.title));
   const paras = new Map();
   spans = doc.sentences.map((s, i) => {
@@ -282,12 +296,13 @@ function lightBeat(t) {
 function draw(i) {
   const s = doc.sentences[i];
   s.drawn = true;
-  spans[i].replaceChildren(...s.tokens.map(t => {
+  spans[i].replaceChildren(...s.tokens.map((t, k) => {
     const n = el('span', { className: 't' + (t.fixed ? ' fixed' : '') }, ...rubyNodes(t.ruby));
     if (t.base) {
+      wordAt.set(n, { s, k });
       n.setAttribute('role', 'button'); n.tabIndex = 0;
-      n.onclick = ev => { if (doc.sentences[cur] === s) { ev.stopPropagation(); lookup(t); } };
-      n.onkeydown = ev => { if (ev.key === 'Enter') { ev.stopPropagation(); lookup(t); } };
+      n.onclick = ev => { if (doc.sentences[cur] === s) { ev.stopPropagation(); lookup(n); } };
+      n.onkeydown = ev => { if (ev.key === 'Enter') { ev.stopPropagation(); lookup(n); } };
     }
     return n;
   }));
@@ -316,7 +331,7 @@ function showFurigana() {
 async function redraw(everywhere) {
   const i = cur;
   clearClips();
-  doc.sentences.forEach((s, k) => { if (everywhere || k === i) { s.tokens = s.pitch = null; s.drawn = false; } });
+  doc.sentences.forEach((s, k) => { if (everywhere || k === i) { s.tokens = s.pitch = s.meanings = null; s.drawn = false; } });
   if (everywhere) { doc.batches.clear(); readings.clear(); $('doc-title').replaceChildren(ja(doc.title)); }
   await select(i);
   showFurigana();
@@ -346,7 +361,7 @@ function wordEdges(s, c) {
   return weights.map(w => c.start + (c.end - c.start) * (sum += w) / total);
 }
 
-const setPlaying = on => { playing = on; $('play').classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); };
+const setPlaying = on => { if (on && !$('word').hidden) closeWord(); playing = on; $('play').classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); };
 const setStatus = t => { $('status').textContent = t; };
 const showStopping = () => setStatus(stopAfter ? 'Stopping after this sentence' : '');
 
@@ -467,7 +482,7 @@ function fixForm(t) {
     try {
       await api(`/sentences/${doc.sentences[cur].id}/fix`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ word, reading, everywhere }) });
       await redraw(everywhere || !reading);
-      $('word').hidden = true;
+      closeWord();
       playCurrent();
     } catch (e) { note.textContent = e.message; }
   };
@@ -479,20 +494,100 @@ function fixForm(t) {
   return form;
 }
 
-async function lookup(t) {
-  pause();
-  const box = $('word');
-  const close = el('button', { type: 'button' }, 'Close');
-  close.onclick = () => { box.hidden = true; };
-  try {
-    const entries = await (await api('/word?' + new URLSearchParams({ base: t.base, read: t.read }))).json();
-    box.replaceChildren(close, el('h3', { lang: 'ja' }, t.base), fixForm(t), ...(entries.length ? entries.flatMap(e => [
-      el('p', { className: 'accents', lang: 'ja' }, ...(e.pitch !== '' ? e.pitch.split(',').map(n => contour(accent(e.reading, Number(n)))) : [e.reading])),
-      ...e.senses.map(x => el('p', {}, x.glosses, ' ', el('small', {}, x.pos))),
-    ]) : [el('p', {}, 'Not in the dictionary.')]));
-  } catch (e) { box.replaceChildren(close, el('p', {}, e.message)); }
-  box.hidden = false;
+/* Meanings: hover a word with a mouse, or tap it. The longest phrase around the word comes first, then its words. */
+const wordAt = new WeakMap(); // the word on the page -> its sentence and place in it
+const meanings = (s, k) => (s.meanings ??= new Map()).get(k) ?? (() => {
+  const p = send('POST', '/lookup', { words: s.tokens.map(({ s, base, read }) => ({ s, base, read })), i: k }).then(r => r.json());
+  p.catch(() => s.meanings.delete(k));
+  s.meanings.set(k, p);
+  return p;
+})();
+const meaning = (m, brief) => el('div', { className: 'meaning' }, el('h3', { lang: 'ja' }, m.form), ...(brief ? m.entries.slice(0, 1) : m.entries).flatMap(e => [
+  el('p', { className: 'accents', lang: 'ja' }, ...(e.pitch !== '' ? e.pitch.split(',').slice(0, brief ? 1 : 9).map(n => contour(accent(e.reading, Number(n)))) : e.reading !== m.form ? [e.reading] : []), ...(e.kanji ? [e.kanji] : [])),
+  ...e.senses.slice(0, brief ? 2 : 3).map(x => el('p', {}, x.glosses, ' ', el('small', {}, x.pos))),
+]));
+function mark(nodes = []) {
+  document.querySelectorAll('.t.look').forEach(n => n.classList.remove('look'));
+  nodes.forEach(n => n.classList.add('look'));
 }
+const phraseNodes = (n, m) => m ? [...n.parentElement.children].slice(m.a, m.b) : [n];
+function closeWord() { $('word').hidden = true; mark(); }
+
+async function lookup(n) {
+  hidePeek(); pause();
+  const { s, k } = wordAt.get(n), t = s.tokens[k], box = $('word');
+  const close = el('button', { type: 'button', onclick: closeWord }, 'Close');
+  mark([n]);
+  try {
+    const found = await meanings(s, k);
+    if (!n.classList.contains('look')) return;
+    mark(phraseNodes(n, found[0]));
+    box.replaceChildren(close, ...(found.length ? found.map(m => meaning(m)) : [el('h3', { lang: 'ja' }, t.base), el('p', {}, 'Not in the dictionary. It may be a name.')]),
+      el('details', {}, el('summary', {}, 'Wrong reading?'), fixForm(t)));
+  } catch (e) { box.replaceChildren(close, el('p', {}, e.message)); }
+  box.hidden = false; box.scrollTop = 0;
+  const under = n.getBoundingClientRect().bottom - (innerHeight - box.offsetHeight - 24);
+  if (under > 0) { movedAt = performance.now(); $('text').scrollBy({ top: under, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+}
+/* The page behind the meanings is dimmed. Tapping another word there looks it up; tapping anything else closes them. */
+$('shade').onclick = e => {
+  const n = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest('.t[role]')).find(Boolean);
+  if (n && wordAt.get(n).s === doc.sentences[cur]) lookup(n); else closeWord();
+};
+
+/* The card stays while the mouse is on it or text in it is selected, so it can be copied. Leaving waits a moment, long enough to reach the card. */
+let peekTimer, peekAt = null, peekNext = null;
+const copying = () => { const at = getSelection(); return !at.isCollapsed && $('peek').contains(at.anchorNode); };
+const keepPeek = () => !$('peek').hidden && ($('peek').matches(':hover') || copying());
+function hidePeek() {
+  clearTimeout(peekTimer);
+  if (peekAt && $('word').hidden) mark();
+  peekAt = peekNext = null; $('peek').hidden = true;
+}
+function leavePeek() {
+  clearTimeout(peekTimer); peekNext = null;
+  peekTimer = setTimeout(() => { if (!keepPeek()) hidePeek(); }, 350);
+}
+async function peek(n) {
+  const { s, k } = wordAt.get(n), box = $('peek');
+  const found = await meanings(s, k);
+  if (peekAt !== n || !found.length) return;
+  if ($('word').hidden) mark(phraseNodes(n, found[0]));
+  box.replaceChildren(...found.slice(0, 5).map(m => meaning(m, true)));
+  box.style.maxHeight = '';
+  box.hidden = false; box.scrollTop = 0;
+  const a = n.getBoundingClientRect(), b = box.getBoundingClientRect();
+  box.style.left = `${Math.max(8, Math.min(a.left, innerWidth - b.width - 8))}px`;
+  const below = innerHeight - a.bottom - 14, above = a.top - 14, up = b.height > below && above > below;
+  box.style.maxHeight = `${Math.max(below, above)}px`;
+  box.style.top = `${up ? a.top - 2 - Math.min(b.height, above) : a.bottom + 2}px`;
+}
+$('text').addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || e.buttons) return;
+  const n = e.target.closest('.t[role]'), bare = !n && e.target.closest('.s');
+  if (n && n === peekNext) return;
+  if (n === peekAt && n) { clearTimeout(peekTimer); peekNext = n; return; }
+  if (peekAt || peekNext) leavePeek();
+  if (n) {
+    clearTimeout(peekTimer); peekNext = n;
+    peekTimer = setTimeout(() => {
+      if (keepPeek()) { peekNext = null; return; }
+      hidePeek(); peekAt = peekNext = n;
+      peek(n).catch(() => {});
+    }, $('peek').hidden ? 180 : 300);
+  } else if (bare) {
+    const i = spans.indexOf(bare), s = doc.sentences[i];
+    if (s && !s.drawn && !s.asked) {
+      s.asked = true;
+      api(`/sentences/${s.id}/tokens`).then(r => r.json()).then(tokens => { s.asked = false; if (!s.drawn && spans[i] === bare) { s.tokens = tokens; draw(i); } }).catch(() => { s.asked = false; });
+    }
+  }
+});
+$('text').addEventListener('pointerleave', leavePeek);
+$('text').addEventListener('scroll', () => { if (!keepPeek()) hidePeek(); }, { passive: true });
+$('peek').addEventListener('pointerenter', () => { clearTimeout(peekTimer); peekNext = null; });
+$('peek').addEventListener('pointerleave', e => { if (!e.buttons) leavePeek(); });
+document.addEventListener('pointerdown', e => { if (!$('peek').hidden && !$('peek').contains(e.target)) hidePeek(); });
 
 function showStar() {
   const on = !!doc.sentences[cur].star;
@@ -553,7 +648,7 @@ function toggleLoop() {
   setStatus(mode.selectedOptions[0].text);
 }
 function writeNote() { pause(); if ($('details').hidden) $('more').click(); $('note').focus(); }
-function closePanels() { $('word').hidden = true; if (!$('details').hidden) $('more').click(); }
+function closePanels() { hidePeek(); closeWord(); if (!$('details').hidden) $('more').click(); }
 const KEYS = {
   ' ': toggle, r: repeat, b: backWord, e: stopAtEnd, l: toggleLoop, m: () => choose('mode', 1, true),
   ArrowLeft: () => go(cur - 1), ArrowRight: () => go(cur + 1),

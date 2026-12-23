@@ -20,4 +20,5 @@ for f in model.onnx tokenizer.json metadata.json; do
   mv "vendor/tsqyomi/$f.part" "vendor/tsqyomi/$f"
 done
 for d in jmdict pitch_accent word_frequency; do cp "$LUMI/$d.sqlite" "data/$d.sqlite"; done
+sqlite3 data/jmdict.sqlite "CREATE INDEX IF NOT EXISTS idx_entries_reading ON entries(reading); CREATE INDEX IF NOT EXISTS idx_headwords_entry_seq ON headwords(entry_seq);"
 uv sync

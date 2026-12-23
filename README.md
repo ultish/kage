@@ -11,6 +11,7 @@ Shadowing practice: paste Japanese text or open a PDF, EPUB, MOBI or text file, 
 - `text.py` PDF extraction, sentence splitting, word tokens
 - `books.py` EPUB and MOBI chapters, without furigana
 - `reading.py` how words are read, shared by the voice, furigana and lookup
+- `dictionary.py` looks up a word and the phrase it's part of
 - `difficulty.py` rates a book from how common its words are and how long its sentences run
 - `voice.py` speech and its on-disk cache
 - `app.py` API; `static/` interface (no build step)
@@ -29,6 +30,9 @@ Readings come from [pyopenjtalk-plus](https://github.com/tsukumijima/pyopenjtalk
 
 The voice is [Underdog Woof Japanese](https://huggingface.co/LoyalAI/Underdog-Woof-Japanese), CC BY-NC 4.0:
 non-commercial use only, with credit to Underdog.
+
+Meanings come from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), property of the
+Electronic Dictionary Research and Development Group, CC BY-SA 4.0. It isn't in this repo.
 
 The heading and reading font is [Kaisei Decol](https://fonts.google.com/specimen/Kaisei+Decol) (OFL 1.1, `static/fonts/LICENSE`).
 

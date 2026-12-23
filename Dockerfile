@@ -6,7 +6,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY . .
 # Fail the build, not the first request, if the voice or dictionaries didn't come along.
-RUN KAGE_DATA=/tmp/check .venv/bin/python -c "import app, voice, pathlib; voice.speak('テスト。', 'misa', pathlib.Path('/tmp/check')); assert app.word('猫'); assert app.difficulty.rank('猫')" \
+RUN KAGE_DATA=/tmp/check .venv/bin/python -c "import app, voice, pathlib; voice.speak('テスト。', 'misa', pathlib.Path('/tmp/check')); assert app.dictionary.lookup([{'s': '猫', 'base': '猫', 'read': 'ねこ'}], 0); assert app.difficulty.rank('猫')" \
  && rm -rf /tmp/check
 VOLUME ["/data"]
 CMD exec .venv/bin/uvicorn app:app --host "$HOST" --port "$PORT"

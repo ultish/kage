@@ -66,9 +66,11 @@ def test_bad_uploads_explain_themselves(client):
     assert client.post("/api/docs", json={"text": "only english"}).status_code == 422
 
 
-def test_word_lookup_prefers_sentence_reading(client):
-    assert client.get("/api/word", params={"base": "辛い", "read": "からい"}).json()[0]["reading"] == "からい"
-    assert client.get("/api/word", params={"base": "辛い", "read": "つらい"}).json()[0]["reading"] == "つらい"
+def test_lookup_uses_the_sentence_reading(client):
+    ask = lambda read: client.post("/api/lookup", json={"words": [{"s": "辛い", "base": "辛い", "read": read}], "i": 0}).json()
+    assert ask("からい")[0]["entries"][0]["reading"] == "からい"
+    assert ask("つらい")[0]["entries"][0]["reading"] == "つらい"
+    assert client.post("/api/lookup", json={"words": [], "i": 0}).status_code == 422
 
 
 def test_book_is_kept_once_with_cover_and_progress(client):
@@ -83,6 +85,7 @@ def test_book_is_kept_once_with_cover_and_progress(client):
     assert client.post(f"/api/chapters/{chapter['id']}/open").json()["id"] == doc_id
     after = client.get(f"/api/books/{book_id}").json()["chapters"][1]
     assert (after["pos"], after["total"]) == (2, 3)
+    assert after["opened"] and chapter["opened"] is None
     assert doc_id not in [d["id"] for d in client.get("/api/docs").json()]
     client.delete(f"/api/books/{book_id}")
     assert client.get(f"/api/docs/{doc_id}").status_code == 404

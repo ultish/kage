@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import books
+import dictionary
 import difficulty
 import text as jp
 import voice
@@ -84,6 +85,17 @@ class Fix(BaseModel):
     word: str = Field(min_length=1, max_length=50)
     reading: str = Field(max_length=50)
     everywhere: bool = False
+
+
+class Word(BaseModel):
+    s: str = Field(max_length=2000)
+    base: str | None = Field(default=None, max_length=200)
+    read: str = Field(default="", max_length=400)
+
+
+class Lookup(BaseModel):
+    words: list[Word] = Field(max_length=2000)
+    i: int = Field(ge=0)
 
 
 class Texts(BaseModel):
@@ -159,7 +171,7 @@ def get_book(book_id: int):
         if not book:
             raise HTTPException(404, "Book not found.")
         chapters = con.execute("""
-          SELECT c.id, c.title, length(c.text) AS chars, d.pos,
+          SELECT c.id, c.title, length(c.text) AS chars, d.pos, d.opened,
             (SELECT count(*) FROM sentences s WHERE s.doc_id = d.id) AS total
           FROM chapters c LEFT JOIN docs d ON d.chapter_id = c.id WHERE c.book_id = ? ORDER BY c.idx""", (book_id,))
         return {**dict(book), "chapters": [dict(r) for r in chapters]}
@@ -353,19 +365,12 @@ def sentence_audio(sid: int, voice_name: str = "misa"):
                         headers={"X-Speech": f"{start:.3f},{end:.3f}", "Cache-Control": "no-cache"})
 
 
-@app.get("/api/word")
-def word(base: str, read: str = ""):
-    """Dictionary entries for a word: the ones matching the sentence's reading first, then common ones."""
-    with closing(sqlite3.connect(f"file:{DICTS / 'jmdict.sqlite'}?mode=ro", uri=True)) as con:
-        rows = con.execute("""SELECT DISTINCT e.entry_seq, e.reading FROM headwords h JOIN entries e USING (entry_seq)
-          WHERE h.headword = ? ORDER BY e.reading = ? DESC, substr(e.reading, 1, 1) = substr(?, 1, 1) DESC, e.is_common DESC, e.entry_seq LIMIT 4""", (base, read, read)).fetchall()
-        entries = [{"reading": r, "senses": [{"pos": p, "glosses": g} for p, g in con.execute(
-            "SELECT pos, glosses FROM senses WHERE entry_seq = ? ORDER BY sense_order LIMIT 3", (seq,))]} for seq, r in rows]
-    with closing(sqlite3.connect(f"file:{DICTS / 'pitch_accent.sqlite'}?mode=ro", uri=True)) as con:
-        for e in entries:
-            hit = con.execute("SELECT patterns FROM accents WHERE headword = ? AND reading = ?", (base, e["reading"])).fetchone()
-            e["pitch"] = hit[0] if hit else ""
-    return entries
+@app.post("/api/lookup")
+def lookup(body: Lookup):
+    """Meanings for one word of a sentence, and for any phrase it's part of."""
+    if body.i >= len(body.words):
+        raise HTTPException(422, "No such word.")
+    return dictionary.lookup([w.model_dump() for w in body.words], body.i)
 
 
 app.mount("/", StaticFiles(directory=ROOT / "static", html=True))
