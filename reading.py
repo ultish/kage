@@ -1,5 +1,6 @@
 """How Japanese text is read. The voice, furigana and word lookup all go through here, so they agree."""
 import threading
+import re
 import unicodedata
 from pathlib import Path
 
@@ -22,6 +23,7 @@ def words(text: str) -> list[dict]:
 
 def extract_fullcontext(text: str) -> list[str]:
     _ready()
+    text = re.sub("[〝〟]", "", text)  # these only stress a word; read as pauses, they can make the voice stop there
     return pyopenjtalk.extract_fullcontext(text, use_tsqyomi=True)
 
 
