@@ -561,6 +561,27 @@ const route = () => {
   const [, isBook, id, at] = location.hash.match(/^#(b?)(\d+)(?:-(\d+))?$/) ?? [];
   (id ? (isBook ? showBook(id) : showDoc(id, Number(at))) : showLibrary()).catch(e => { stop(); doc = null; show('library'); $('notice').textContent = e.message; });
 };
+/* The fox on the front page wags its tail now and then. The picture has to be part of the page for the tail to move by itself. */
+async function wagging() {
+  const picture = document.querySelector('img.scene');
+  const svg = new DOMParser().parseFromString(await (await fetch(picture.src)).text(), 'image/svg+xml').documentElement;
+  const tail = svg.querySelector('#tail');
+  if (!tail) return;
+  svg.setAttribute('class', 'scene');
+  svg.setAttribute('aria-hidden', 'true');
+  picture.replaceWith(svg);
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const later = () => setTimeout(() => {
+    if (!still.matches && !document.hidden && !$('library').hidden) {
+      const wags = 2 + Math.floor(Math.random() * 3);
+      const swing = Array.from({ length: wags }, () => ['rotate(-13deg)', 'rotate(7deg)']).flat();
+      tail.animate({ transform: ['none', ...swing, 'none'], easing: 'ease-in-out' }, wags * 420 + 200);
+    }
+    later();
+  }, 3000 + Math.random() * 9000);
+  later();
+}
+wagging().catch(() => {}); // without it, the still picture stays
 showFurigana();
 addEventListener('hashchange', route);
 route();

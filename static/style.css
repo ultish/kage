@@ -181,3 +181,4 @@ kbd { display: inline-block; min-width: 1.9rem; padding: .1rem .5rem; border-rad
 .chapter-link small { display: block; font: 400 .85rem/1.4 "Hiragino Sans", system-ui, sans-serif; }
 p + .chapter-link { margin-top: 2rem; }
 .options button:disabled { opacity: .45; cursor: default; }
+#tail { transform-origin: 124px 172px; }
