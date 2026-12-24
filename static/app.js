@@ -549,10 +549,35 @@ const meanings = (s, k) => (s.meanings ??= new Map()).get(k) ?? (() => {
   s.meanings.set(k, p);
   return p;
 })();
+/* Why the word is spelled this way. Open when the book's spelling isn't the common one; one press away otherwise. */
+function spelling(x, brief, part) {
+  if (!x) return [];
+  const j = text => el('span', { lang: 'ja' }, text);
+  const same = x.same ? [el('p', { className: 'same' }, 'Same word as ', el('b', { lang: 'ja' }, x.same), x.okurigana ? ', with the kana written differently' : x.why.startsWith('the ') ? `, ${x.why}` : x.why ? `. This is ${x.why}` : '')] : [];
+  const notes = x.notes.map(n => el('p', {}, n));
+  if (part === 'same') return same;
+  if (brief) return x.same ? notes.slice(0, 1) : [];
+  const more = [
+    ...(x.others.length ? [el('p', {}, 'Also written ', j(x.others.join('、')))] : []),
+    ...x.kanji.map(k => el('div', { className: 'kanji' }, el('b', { lang: 'ja' }, k.kanji), el('div', {}, el('p', {}, k.meanings),
+      ...(k.words.length ? [el('ul', {}, ...k.words.map(([w, r, gloss]) => el('li', {}, el('ruby', { lang: 'ja' }, w, el('rt', {}, r)), ' ', gloss)))] : [])))),
+  ];
+  if (x.same) return [el('div', { className: 'spelling' }, ...notes, ...more)];
+  return [...notes, ...(more.length ? [el('details', { className: 'spelling' }, el('summary', {}, 'About the kanji'), ...more)] : [])];
+}
 const meaning = (m, brief) => el('div', { className: 'meaning' }, el('h3', { lang: 'ja' }, m.form), ...(brief ? m.entries.slice(0, 1) : m.entries).flatMap(e => [
   el('p', { className: 'accents', lang: 'ja' }, ...(e.pitch !== '' ? e.pitch.split(',').slice(0, brief ? 1 : 9).map(n => contour(accent(e.reading, Number(n)))) : e.reading !== m.form ? [e.reading] : []), ...(e.kanji ? [e.kanji] : [])),
+  ...spelling(e.spelling, brief, 'same'),
   ...e.senses.slice(0, brief ? 2 : 3).map(x => el('p', {}, x.glosses, ' ', el('small', {}, x.pos))),
+  ...spelling(e.spelling, brief),
 ]));
+/* On an iPhone, Lumi (the flashcard app) opens with a new card filled in: the word and the sentence it was read in. */
+const hasLumi = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function toLumi(m, s) {
+  const e = m.entries[0], card = { word: m.form, reading: e.reading, sentence: s.text.trim() };
+  return el('a', { className: 'lumi', href: 'lumi://add?' + Object.entries(card).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&') },
+    'Add ', el('span', { lang: 'ja' }, m.form), ' to Lumi');
+}
 function mark(nodes = []) {
   document.querySelectorAll('.t.look').forEach(n => n.classList.remove('look'));
   nodes.forEach(n => n.classList.add('look'));
@@ -569,7 +594,7 @@ async function lookup(n) {
     const found = await meanings(s, k);
     if (!n.classList.contains('look')) return;
     mark(phraseNodes(n, found[0]));
-    box.replaceChildren(close, ...(found.length ? found.map(m => meaning(m)) : [el('h3', { lang: 'ja' }, t.base), el('p', {}, 'Not in the dictionary. It may be a name.')]),
+    box.replaceChildren(close, ...(found.length ? found.map(m => { const box = meaning(m); if (hasLumi && m.entries[0].senses[0]?.pos !== 'grammar') box.insertBefore(toLumi(m, s), box.querySelector('.spelling')); return box; }) : [el('h3', { lang: 'ja' }, t.base), el('p', {}, 'Not in the dictionary. It may be a name.')]),
       el('details', {}, el('summary', {}, 'Wrong reading?'), fixForm(t)));
   } catch (e) { box.replaceChildren(close, el('p', {}, e.message)); }
   box.hidden = false; box.scrollTop = 0;

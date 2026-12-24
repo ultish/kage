@@ -31,3 +31,28 @@ def test_words_written_in_kana(sentence, word, meaning):
 
 def test_marks_have_no_meaning():
     assert look("猫。", "。") == []
+
+
+def spelled(sentence, word):
+    return next(m for m in look(sentence, word) if m["b"] - m["a"] == 1)["entries"][0]["spelling"]
+
+
+@pytest.mark.parametrize("sentence, word, same, says", [
+    ("意味が解った。", "解っ", "分かる", "working something out"), ("犯人が判る。", "判る", "分かる", "Finding out"), ("音楽を聴く。", "聴く", "聞く", "attention"),
+    ("彼に逢いたい。", "逢い", "会う", "intimacy"), ("昔を想う。", "想う", "思う", "heart-felt"), ("此の本を読む。", "此の", "この", "older"), ("暑い日。", "暑い", "", "熱い")])
+def test_an_unusual_spelling_is_explained(sentence, word, same, says):
+    s = spelled(sentence, word)
+    assert s["same"] == same and says in " ".join(s["notes"])
+
+
+def test_kana_endings_written_differently():
+    assert spelled("仕事を行なう。", "行なう")["okurigana"]
+
+
+def test_kanji_come_with_familiar_words():
+    k, = spelled("意味が解った。", "解っ")["kanji"]
+    assert k["kanji"] == "解" and "理解" in [w[0] for w in k["words"]]
+
+
+def test_common_spellings_and_kana_are_left_alone():
+    assert spelled("猫がいる。", "猫")["same"] == "" and spelled("猫がいる。", "いる") is None

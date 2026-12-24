@@ -43,3 +43,11 @@ def test_sentences_with_numbers_keep_their_furigana(text, readings):
     found = {w["s"]: w["read"] for w in words}
     assert {k: found.get(k) for k in readings} == readings
     assert ["７日", "なのか"] in jp.ruby_line("７日前")
+
+
+def test_spellings_the_model_takes_for_another_verb():
+    s = "意味が解るまで待つ。"
+    assert next(w for w in jp.tokens(s) if w["s"] == "解る")["read"] == "わかる"
+    assert jp.spoken(s, {}) == "意味がわかるまで待つ。"
+    assert jp.spoken("紐が解ける。", {}) == "紐が解ける。"
+    assert next(w for w in jp.tokens(s, fixes={"解る": "とける"}) if w["s"] == "解る")["read"] == "とける"

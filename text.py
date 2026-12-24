@@ -61,6 +61,10 @@ NUMBER = re.compile(rf"[{NUMERALS}]+(?:[,，.．・][{NUMERALS}]+)*")
 SMALL = set("ゃゅょぁぃぅぇぉゎ")
 
 
+# Spellings the reading model takes for a different verb: 解る as 解ける. 解らない and 解って are read correctly.
+KNOWN = {"解る": "わかる", "籠る": "こもる", "止る": "とまる", "過す": "すごす", "這入る": "はいる", "這入っ": "はいっ", "這入ら": "はいら", "這入り": "はいり", "這入れ": "はいれ", "搾る": "しぼる", "盗る": "とる", "堪る": "たまる", "殺る": "やる"}
+
+
 def ruby(surface: str, read: str) -> list[list[str]]:
     """[text, furigana] pieces with furigana only over kanji and numbers: 食べ, たべ -> [食, た], [べ, ""]."""
     if not read or not re.search(f"[{KANJI}{DIGITS}]", surface):
@@ -132,6 +136,9 @@ def tokens(sentence: str, say: str = "", fixes: dict[str, str] | None = None) ->
         fix = (fixes or {}).get(t["s"].strip()) if t["base"] else None
         if fix:
             t.update(read=fix, mora=sum(c not in SMALL for c in fix), fixed=True)
+        elif t["s"].strip() in KNOWN:
+            read = KNOWN[t["s"].strip()]
+            t.update(read=read, mora=len(read))
     shown = [t["read"] for t in out]
     if say:
         shown = said_readings(out, say) or [""] * len(out)
@@ -141,10 +148,10 @@ def tokens(sentence: str, say: str = "", fixes: dict[str, str] | None = None) ->
 
 
 def spoken(sentence: str, fixes: dict[str, str]) -> str:
-    """The text for the voice: words the user corrected are written in kana."""
-    if not any(k in sentence for k in fixes):
+    """The text for the voice: words the user corrected, or the model gets wrong, are written in kana."""
+    if not any(k in sentence for k in (*fixes, *KNOWN)):
         return sentence
-    return "".join(t["s"].replace(t["s"].strip(), t["read"]) if t["fixed"] else t["s"] for t in tokens(sentence, fixes=fixes))
+    return "".join(t["s"].replace(t["s"].strip(), t["read"]) if t["fixed"] or t["s"].strip() in KNOWN else t["s"] for t in tokens(sentence, fixes=fixes))
 
 
 def ruby_line(text: str, fixes: dict[str, str] | None = None) -> list[list[str]]:

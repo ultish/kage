@@ -240,3 +240,11 @@ p + .chapter-link { margin-top: 2rem; }
 #covers .cover { margin: 0; box-shadow: 0 0 0 2px var(--night); }
 .cover-actions { position: sticky; bottom: -1.5rem; display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem -1.5rem -1.5rem; padding: .75rem 1.5rem 1rem; background: var(--lamp); }
 #own-cover { text-decoration: underline; }
+.spelling { margin-top: .6rem; }
+div.spelling { padding: .7rem .9rem; border-radius: 12px; background: rgb(36 28 74 / .45); }
+.same b { font: 700 1.2em/1.3 var(--serif); }
+.kanji { display: grid; grid-template-columns: auto 1fr; gap: .9rem; align-items: start; margin-top: .6rem; }
+.kanji > b { font: 700 2.4rem/1.1 var(--serif); }
+.kanji ul { list-style: none; margin: .2rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; line-height: 2; }
+#peek .same { margin-top: .4rem; }
+.lumi { display: inline-flex; align-items: center; min-height: 44px; margin-top: .6rem; padding: .3rem 1.1rem; border-radius: 99px; background: var(--sun); color: var(--night); font-weight: 700; text-decoration: none; white-space: pre; }

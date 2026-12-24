@@ -22,3 +22,9 @@ done
 for d in jmdict pitch_accent word_frequency; do cp "$LUMI/$d.sqlite" "data/$d.sqlite"; done
 sqlite3 data/jmdict.sqlite "CREATE INDEX IF NOT EXISTS idx_entries_reading ON entries(reading); CREATE INDEX IF NOT EXISTS idx_headwords_entry_seq ON headwords(entry_seq);"
 uv sync
+# How each word can be spelled, from the full JMdict (Lumi's copy leaves that out).
+if [ ! -s data/spellings.sqlite ]; then
+  curl -fL --retry 2 -sS -o data/JMdict_e.gz.part https://www.edrdg.org/pub/Nihongo/JMdict_e.gz
+  uv run python scripts/spellings.py data/JMdict_e.gz.part "$LUMI/kanji_dict.sqlite" data/word_frequency.sqlite data/spellings.sqlite
+  rm data/JMdict_e.gz.part
+fi

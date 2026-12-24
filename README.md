@@ -48,8 +48,11 @@ Readings come from [pyopenjtalk-plus](https://github.com/tsukumijima/pyopenjtalk
 The voice is [Underdog Woof Japanese](https://huggingface.co/LoyalAI/Underdog-Woof-Japanese), CC BY-NC 4.0:
 non-commercial use only, with credit to Underdog.
 
+On an iPhone, the word popup can also send the word and its sentence to Lumi, my flashcard app, through a `lumi://add` link.
+
 Meanings come from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), property of the
-Electronic Dictionary Research and Development Group, CC BY-SA 4.0. It isn't in this repo.
+Electronic Dictionary Research and Development Group, CC BY-SA 4.0. It isn't in this repo. Spellings and their notes come from it too,
+and kanji meanings from the group's [KANJIDIC](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project). Kage adds some notes of its own (`spelling.py`).
 
 The heading and reading font is [Kaisei Decol](https://fonts.google.com/specimen/Kaisei+Decol) (OFL 1.1, `static/fonts/LICENSE`).
 

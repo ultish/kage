@@ -4,6 +4,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+import spelling
 from reading import hiragana
 from text import DIGITS, KANJI
 
@@ -45,7 +46,7 @@ def _find(con, form: str, read: str, phrase: bool, limit: int) -> list[dict]:
             continue  # kana that happens to sound like a rare word
         rank = (kanji != usual if usual else 0, reading != read, reading[:1] != read[:1], not common, not spelled, seq)
         if senses and (seq not in found or rank < found[seq][0]):
-            found[seq] = (rank, {"reading": reading, "kanji": "" if WRITTEN.search(form) else kanji, "senses": senses})
+            found[seq] = (rank, {"seq": seq, "reading": reading, "kanji": "" if WRITTEN.search(form) else kanji, "senses": senses})
     return [e for _, e in sorted(found.values(), key=lambda x: x[0])][:limit]
 
 
@@ -61,7 +62,7 @@ def lookup(words: list[dict], i: int) -> list[dict]:
     """Matches for word i of a sentence. Each covers words a to b, not including b."""
     if not words[i]["base"]:
         return []
-    with closing(_open("jmdict")) as con, closing(_open("pitch_accent")) as accents:
+    with closing(_open("jmdict")) as con, closing(_open("pitch_accent")) as accents, closing(_open("spellings")) as spelled, closing(_open("word_frequency")) as ranks:
         def match(a, b, limit):
             span = words[a:b]
             forms = _forms(span) if b - a > 1 else list(dict.fromkeys((span[0]["base"], *_forms(span))))
@@ -79,6 +80,8 @@ def lookup(words: list[dict], i: int) -> list[dict]:
                 for e in entries:
                     hit = accents.execute("SELECT patterns FROM accents WHERE headword IN (?, ?) AND reading = ?", (form, e["kanji"], e["reading"])).fetchone()
                     e["pitch"] = hit[0] if hit else ""
+                if entries and b - a == 1:
+                    entries[0]["spelling"] = spelling.about(spelled, ranks, entries[0]["seq"], form)
                 if entries:
                     return {"form": form, "a": a, "b": b, "entries": entries}
 
