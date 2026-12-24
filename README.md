@@ -18,11 +18,23 @@ Press a kanji to see which words join it to others. The yellow ones are kanji yo
 
 ![The kanji map: 母 in the middle, joined to 親, 子, 父 and others by the words they make together](docs/images/kanji.png)
 
+## Works with Lumi
+
+[Lumi](https://apps.apple.com/app/id6811866945) is my iPhone app for learning Japanese from the world around you: point it at a sign, menu or manga,
+and new words become flashcards. It's free on the App Store.
+
+On an iPhone, tap a word in Kage, or open a kanji's map, and press the **Add to Lumi** button. Lumi opens with a new card filled in: the word,
+its reading and the sentence you read it in. Nothing is saved until you press Add. This needs Lumi 1.3.2 or later.
+
+## Covers
+
 Books without a cover get a drawn one, and any book can have a different one: press its cover to choose.
 
 ![Choosing a cover: foxes, forests, lanterns, trains and more, in the app's colours](docs/images/covers.png)
 
 The books pictured are out of copyright, from [Aozora Bunko](https://www.aozora.gr.jp/).
+
+## Run it
 
     ./scripts/setup.sh                       # once: voice model, dictionaries, Python packages
     uv run uvicorn app:app --port 8792       # http://localhost:8792
@@ -37,7 +49,7 @@ The books pictured are out of copyright, from [Aozora Bunko](https://www.aozora.
 - `voice.py` speech and its on-disk cache
 - `static/covers.js` draws book covers from a short code
 - `app.py` API; `static/` interface (no build step)
-- `data/` your books, texts and notes (`kage.sqlite`), cached audio, and dictionaries copied from Lumi (not in git)
+- `data/` your books, texts and notes (`kage.sqlite`), cached audio, and the dictionaries `scripts/setup.sh` downloads (not in git)
 
 Keys: press `?` in the reader for the list. Space pauses and resumes, R repeats, E stops at the end of the sentence.
 
@@ -53,16 +65,18 @@ Readings come from [pyopenjtalk-plus](https://github.com/tsukumijima/pyopenjtalk
 The voice is [Underdog Woof Japanese](https://huggingface.co/LoyalAI/Underdog-Woof-Japanese), CC BY-NC 4.0:
 non-commercial use only, with credit to Underdog.
 
-On an iPhone, the word popup and the kanji map can also send a word and its sentence to Lumi, my flashcard app, through a `lumi://add` link.
-
 Meanings come from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), property of the
 Electronic Dictionary Research and Development Group, CC BY-SA 4.0. It isn't in this repo. Spellings and their notes come from it too,
 and kanji meanings and parts from the group's [KANJIDIC](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) and
 [KRADFILE](https://www.edrdg.org/krad/kradinf.html). Kage adds some notes of its own (`spelling.py`).
+
+Pitch accents on looked-up words come from Uros O.'s [kanjium](https://github.com/mifunetoshiro/kanjium), CC BY-SA 4.0. How common a word is was counted
+from [Aozora Bunko](https://www.aozora.gr.jp/), Japanese Wikipedia and Wikinews (CC BY-SA), [TUBELEX](https://github.com/naist-nlp/tubelex) (BSD 3-Clause) and subtitles.
+The dictionaries are a [download of their own](https://github.com/ultish/kage/releases/tag/dictionaries-1), with their sources and licenses inside.
 
 The heading and reading font is [Kaisei Decol](https://fonts.google.com/specimen/Kaisei+Decol) (OFL 1.1, `static/fonts/LICENSE`).
 
 ## License
 
 Kage's code is [GPL-3.0](LICENSE), as is the [mobi](https://pypi.org/project/mobi/) library it opens MOBI books with.
-The voice and the font keep their own licenses, above. The voice isn't in this repo; `scripts/setup.sh` downloads it.
+The voice, the font and the dictionaries keep their own licenses, above. The voice and the dictionaries aren't in this repo; `scripts/setup.sh` downloads them.
