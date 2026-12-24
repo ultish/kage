@@ -233,15 +233,18 @@ function kanjiMap(k) {
   return map;
 }
 // What the circles and lines mean, using words from the map itself.
+let keyOpen = matchMedia('(min-width: 900px)').matches; // folded on a phone; stays as you left it from one kanji to the next
 function mapKey(k) {
   const jp = text => el('span', { lang: 'ja' }, text), row = (sign, ...text) => el('li', {}, el('i', { className: sign, ariaHidden: 'true' }), el('span', {}, ...text));
   const make = (a, b, word) => [jp(a), ' and ', jp(b), ' make ', jp(word), '.'], first = k.around[0], [side] = k.links;
-  return el('ul', { className: 'key legend' },
+  const box = el('details', { className: 'key', open: keyOpen }, el('summary', {}, 'What do the colours and lines mean?'), el('ul', { className: 'legend' },
     ...(k.seen || k.around.some(o => o.seen) ? [row('dot met', 'Yellow: a kanji you’ve met while reading. The line to it is yellow too.')] : []),
     ...(k.seen && k.around.every(o => o.seen) ? [] : [row('dot', 'Purple: a kanji you haven’t met yet.')]),
     row('solid', 'Solid line: this kanji makes a word with the middle one. The word is written under it. ', ...make(k.kanji, first.kanji, first.word.word)),
     ...(side ? [row('dotted', 'Dotted line: these two make a word with each other, without the middle one. ', ...make(...side))] : []),
-    el('li', {}, 'Tap a kanji to put it in the middle.'));
+    el('li', {}, 'Tap a kanji to put it in the middle.')));
+  box.ontoggle = () => { keyOpen = box.open; };
+  return box;
 }
 function drawKanji(k) {
   const part = (title, ...kids) => el('section', {}, el('h2', {}, title), ...kids);

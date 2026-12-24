@@ -6,13 +6,17 @@ Shadowing practice: paste Japanese text or open a PDF, EPUB, MOBI or text file, 
 
 ![The reader: the current word lit up as the voice speaks, furigana above the kanji, and the pitch drawn below](docs/images/reader.png)
 
-![The library: the text read last, then a shelf of books with how hard each one is at your level](docs/images/library.png)
+![The library: the text read last, then a shelf of books with how hard each one is at your level, the kanji you've met and starred sentences](docs/images/library.png)
 
 <p align="center">
   <img src="docs/images/phone-library.png" alt="The library on a phone" width="32%">
   <img src="docs/images/phone-book.png" alt="A book on a phone, with the chapter you're up to" width="32%">
   <img src="docs/images/phone-meaning.png" alt="Tapping a word on a phone shows the phrase 遊びに行く and its meaning" width="32%">
 </p>
+
+Press a kanji to see which words join it to others. The yellow ones are kanji you've met while reading.
+
+![The kanji map: 母 in the middle, joined to 親, 子, 父 and others by the words they make together](docs/images/kanji.png)
 
 Books without a cover get a drawn one, and any book can have a different one: press its cover to choose.
 

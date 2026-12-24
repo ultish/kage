@@ -56,7 +56,7 @@
 </main>
 
 <main id="reader" hidden>
-  <header><button id="back" aria-label="Back"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></button><h2 id="doc-title" lang="ja"></h2><span id="count"></span><button id="burger" popovertarget="options" aria-label="Options"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button></header>
+  <header><button id="back" aria-label="Back"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></button><h2 id="doc-title" lang="ja"></h2><span id="count"></span><button id="star" aria-label="Mark as hard" title="Mark as hard (S)" aria-pressed="false"><svg class="i " aria-hidden="true"><use href="#i-star"/></svg></button><button id="burger" popovertarget="options" aria-label="Options"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button></header>
   <div id="stage"><article id="text" lang="ja"></article><div id="hill" aria-hidden="true"><img src="art/fox-shadow.svg" alt=""></div></div>
   <div id="pitch" hidden></div>
   <div id="shade" aria-hidden="true"></div>
@@ -70,11 +70,10 @@
     <p id="status" role="status"></p>
     <div class="transport">
       <button id="prev" aria-label="Previous sentence" title="Previous sentence (←)"><svg class="i " aria-hidden="true"><use href="#i-prev"/></svg></button>
-      <button id="replay" aria-label="Replay sentence" title="Replay sentence (R)"><svg class="i " aria-hidden="true"><use href="#i-replay"/></svg></button>
       <button id="back-word" aria-label="Back a word" title="Back a word (B)"><svg class="i " aria-hidden="true"><use href="#i-word"/></svg></button>
       <button id="play" aria-label="Play" title="Play or pause (Space)"><svg class="i on-pause" aria-hidden="true"><use href="#i-play"/></svg><svg class="i on-play" aria-hidden="true"><use href="#i-pause"/></svg></button>
+      <button id="replay" aria-label="Replay sentence" title="Replay sentence (R)"><svg class="i " aria-hidden="true"><use href="#i-replay"/></svg></button>
       <button id="next" aria-label="Next sentence" title="Next sentence (→)"><svg class="i " aria-hidden="true"><use href="#i-next"/></svg></button>
-      <button id="star" aria-label="Mark as hard" title="Mark as hard (S)" aria-pressed="false"><svg class="i " aria-hidden="true"><use href="#i-star"/></svg></button>
     </div>
     <div class="options" id="options" popover>
       <div class="top sheet-only"><h2>Options</h2><button popovertarget="options" popovertargetaction="hide">Close</button></div>
