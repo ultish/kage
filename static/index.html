@@ -26,6 +26,7 @@
   </div>
   <div class="night"><div class="wrap">
     <section id="books-section" hidden><div class="shelf-head"><h2>Your shelf</h2><label>Your level <select id="level"><option>N5</option><option>N4</option><option selected>N3</option><option>N2</option><option>N1</option></select></label></div><ul id="books"></ul></section>
+    <section id="kanji-section" hidden><h2>Kanji you’ve met</h2><ul id="met" class="tiles" lang="ja"></ul><a id="all-kanji" class="soft" href="#k"></a></section>
     <section id="stars-section" hidden><h2>Starred sentences</h2><ul id="stars" class="list"></ul><button id="all-stars" class="soft"></button></section>
     <section id="docs-section" hidden><h2>Texts</h2><ul id="docs" class="list"></ul></section>
   </div></div>
@@ -48,6 +49,10 @@
 <main id="book" hidden>
   <div class="wrap"><a class="back" href="#"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg>Library</a><div id="book-info"></div></div>
   <div class="night"><div class="wrap"><h2>Chapters</h2><ol id="chapters" class="list"></ol><button id="delete-book" type="button">Delete book</button></div></div>
+</main>
+
+<main id="kanji" class="night" hidden>
+  <div class="wrap"><a class="back" id="kanji-back" href="#"></a><div id="kanji-page"></div></div>
 </main>
 
 <main id="reader" hidden>

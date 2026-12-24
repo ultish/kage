@@ -248,3 +248,62 @@ div.spelling { padding: .7rem .9rem; border-radius: 12px; background: rgb(36 28 
 .kanji ul { list-style: none; margin: .2rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; line-height: 2; }
 #peek .same { margin-top: .4rem; }
 .lumi { display: inline-flex; align-items: center; min-height: 44px; margin-top: .6rem; padding: .3rem 1.1rem; border-radius: 99px; background: var(--sun); color: var(--night); font-weight: 700; text-decoration: none; white-space: pre; }
+
+/* The kanji map */
+#kanji { min-height: 100dvh; padding-top: 0; }
+#kanji h1 { font-size: clamp(1.6rem, 4vw, 2.25rem); }
+#kanji .key { margin-top: .5rem; max-width: 34rem; color: var(--lilac); }
+.glyph { display: grid; place-items: center; border-radius: 50%; background: var(--dusk); color: var(--lilac); font: 700 1.7rem/1 var(--serif); text-decoration: none; }
+.glyph.met { background: var(--sun); color: var(--night); }
+.tiles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .75rem; }
+.tiles .glyph { width: 56px; height: 56px; }
+#kanji .key + .tiles { margin-top: 1.5rem; }
+.tiles.named { gap: 1rem .75rem; }
+.named li { width: 5.25rem; display: grid; justify-items: center; gap: .35rem; text-align: center; }
+.named small { color: var(--lilac); font-size: .85rem; line-height: 1.25; overflow-wrap: anywhere; }
+a.soft { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border-radius: 99px; color: inherit; font-weight: 700; text-decoration: none; }
+.kanji-page { display: grid; gap: 2.5rem; }
+.map { position: relative; width: min(100%, 34rem); aspect-ratio: 1; margin-inline: auto; }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map line { stroke: var(--lilac); stroke-width: 1.5; opacity: .55; vector-effect: non-scaling-stroke; }
+.map line.met { stroke: var(--sun); stroke-width: 2.5; opacity: 1; }
+.map line.side { stroke-dasharray: 2 6; stroke-linecap: round; }
+.map > div, .map > a { position: absolute; width: 5.5rem; margin: -1.9rem 0 0 -2.75rem; display: grid; justify-items: center; color: inherit; text-decoration: none; }
+.map a .glyph { width: 3.8rem; height: 3.8rem; font-size: 1.9rem; }
+.by { margin-top: .3rem; padding: 0 .4rem; border-radius: 6px; background: var(--night); font-size: .95rem; white-space: nowrap; }
+.map .middle { width: 7rem; margin: -3.5rem 0 0 -3.5rem; }
+.middle .glyph, .alone .glyph { width: 7rem; height: 7rem; font-size: 3.9rem; box-shadow: 0 0 0 .5rem var(--night); }
+.alone { display: grid; justify-items: center; padding: 1.5rem 0; }
+.facts { display: grid; gap: 2rem; align-content: start; }
+.facts section + section { margin-top: 0; }
+.facts h2 { margin-bottom: .75rem; font-size: 1.35rem; }
+.facts h1 + p { margin-top: .75rem; }
+.facts small, .words small { color: var(--lilac); }
+.words { list-style: none; margin: 0; padding: 0; }
+.words li { display: grid; grid-template-columns: 6rem 1fr auto; align-items: center; gap: .75rem; padding: .35rem 0; }
+.words ruby { font: 400 1.5rem/1.8 var(--serif); }
+.facts .list a { font-weight: 400; font-size: 1.5rem; line-height: 2; }
+.facts .list small { font-size: .95rem; line-height: 1.5; }
+/* Keep a word's kanji together: long furigana would otherwise push them apart. */
+.list ruby { ruby-align: center; }
+.facts .list rt { padding-inline: .05em; font-size: .5em; }
+.words .met ruby { color: var(--sun); }
+.spelling .kanji a { display: inline-block; padding-block: .5rem; margin-block: -.5rem; color: var(--sun); }
+@media (hover: hover) { .map a:hover .glyph, .tiles .glyph:hover { box-shadow: 0 0 0 3px var(--coral); } }
+@media (min-width: 900px) {
+  .kanji-page { grid-template-columns: minmax(0, 34rem) 1fr; gap: 4rem; }
+  .sky { position: sticky; top: 1rem; align-self: start; }
+}
+.legend { display: grid; gap: .6rem; margin: 1rem auto 0; padding: 0; list-style: none; }
+.legend li:has(i) { display: grid; grid-template-columns: 2rem 1fr; gap: .75rem; }
+.legend i { align-self: start; justify-self: center; margin-top: .75em; width: 100%; border-top: 2px solid var(--lilac); }
+.legend .dotted { border-top-style: dotted; }
+.legend .dot { width: 1.25rem; height: 1.25rem; margin-top: .15em; border: 0; border-radius: 50%; background: var(--dusk); }
+.legend .dot.met { background: var(--sun); }
+::view-transition-group(*) { animation-duration: .4s; }
+#kanji .key [lang=ja] { white-space: nowrap; }
+.words .lumi { margin: 0; padding: .3rem .9rem; background: var(--dusk); color: var(--sun); font-size: .9rem; }
+.words .met small { display: block; }
+@media (max-width: 480px) { .tiles.named { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); } .named li { width: auto; } }
+.tiles .glyph { font-weight: 400; font-size: 1.9rem; }
+.facts p:has(ruby) { line-height: 2; }

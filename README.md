@@ -28,6 +28,7 @@ The books pictured are out of copyright, from [Aozora Bunko](https://www.aozora.
 - `books.py` EPUB and MOBI chapters, without furigana
 - `reading.py` how words are read, shared by the voice, furigana and lookup
 - `dictionary.py` looks up a word and the phrase it's part of
+- `kanji.py` the kanji map: a kanji, the ones it shares words with, and where you've read it
 - `difficulty.py` rates a book from how common its words are and how long its sentences run
 - `voice.py` speech and its on-disk cache
 - `static/covers.js` draws book covers from a short code
@@ -48,11 +49,12 @@ Readings come from [pyopenjtalk-plus](https://github.com/tsukumijima/pyopenjtalk
 The voice is [Underdog Woof Japanese](https://huggingface.co/LoyalAI/Underdog-Woof-Japanese), CC BY-NC 4.0:
 non-commercial use only, with credit to Underdog.
 
-On an iPhone, the word popup can also send the word and its sentence to Lumi, my flashcard app, through a `lumi://add` link.
+On an iPhone, the word popup and the kanji map can also send a word and its sentence to Lumi, my flashcard app, through a `lumi://add` link.
 
 Meanings come from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), property of the
 Electronic Dictionary Research and Development Group, CC BY-SA 4.0. It isn't in this repo. Spellings and their notes come from it too,
-and kanji meanings from the group's [KANJIDIC](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project). Kage adds some notes of its own (`spelling.py`).
+and kanji meanings and parts from the group's [KANJIDIC](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) and
+[KRADFILE](https://www.edrdg.org/krad/kradinf.html). Kage adds some notes of its own (`spelling.py`).
 
 The heading and reading font is [Kaisei Decol](https://fonts.google.com/specimen/Kaisei+Decol) (OFL 1.1, `static/fonts/LICENSE`).
 

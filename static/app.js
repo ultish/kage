@@ -42,7 +42,7 @@ async function ask() {
 }
 const rubyNodes = pieces => pieces.map(([text, rt]) => rt ? el('ruby', {}, text, el('rt', {}, rt)) : text);
 
-const show = id => { for (const p of ['library', 'book', 'reader']) $(p).hidden = p !== id; };
+const show = id => { for (const p of ['library', 'book', 'kanji', 'reader']) $(p).hidden = p !== id; };
 function confirmDelete(button, label, path, done) {
   delete button.dataset.sure; button.textContent = label;
   button.onclick = async () => {
@@ -116,7 +116,7 @@ function showStars(stars) {
   const FEW = 5;
   $('stars-section').hidden = !stars.length;
   $('stars').replaceChildren(...(everyStar ? stars : stars.slice(0, FEW)).map(s => {
-    const link = el('a', { href: `#${s.doc_id}-${s.idx + 1}` }, ja(s.text), el('small', {}, ja(s.book ? `${s.book}、${s.title}` : s.title)),
+    const link = el('a', { href: `#${s.doc_id}-${s.idx + 1}` }, ja(s.text), source(s),
       ...(s.note ? [el('small', { className: 'note' }, s.note)] : []));
     const remove = el('button', { type: 'button', ariaLabel: 'Remove star', title: 'Remove star' });
     remove.innerHTML = '<svg class="i full" aria-hidden="true"><use href="#i-star"/></svg>';
@@ -135,13 +135,16 @@ async function showLibrary() {
   doc = null;
   show('library');
   $('notice').textContent = '';
-  const [books, docs, recent, stars] = await Promise.all(['/books', '/docs', '/recent', '/stars'].map(async p => (await api(p)).json()));
+  const [books, docs, recent, stars, met] = await Promise.all(['/books', '/docs', '/recent', '/stars', '/kanji'].map(async p => (await api(p)).json()));
   $('hero-title').replaceChildren(ja(recent ? recent.book ?? recent.title : '何を読む？'));
   $('hero-note').replaceChildren(...(!recent ? ['Add a book or some Japanese text to start shadowing.']
     : [...(recent.book ? [ja(recent.title), ', sentence'] : ['Sentence']), ` ${recent.pos + 1} of ${recent.total}`]));
   $('hero-go').hidden = !recent;
   if (recent) $('hero-go').href = `#${recent.id}`;
   showStars(stars);
+  $('kanji-section').hidden = !met.length;
+  $('met').replaceChildren(...met.slice(0, 14).map(tile));
+  $('all-kanji').textContent = met.length > 14 ? `See all ${met.length}` : 'See them all';
   $('books-section').hidden = !books.length; $('docs-section').hidden = !docs.length;
   $('books').replaceChildren(...books.map(b => el('li', {}, el('a', { href: `#b${b.id}` }, cover(b), ja(b.title),
     el('small', {}, ja(b.author)), el('small', {}, `${b.started} of ${b.chapters} chapters started`), difficultyLine(b.id)))));
@@ -197,6 +200,82 @@ async function showBook(id) {
   confirmDelete($('delete-book'), 'Delete book', `/books/${id}`, () => { location.hash = ''; });
   show('book');
   scrollTo(0, 0);
+}
+
+/* The kanji map: one kanji in the middle, joined to others by the words they share. The ones already met while reading are lit. */
+const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
+const glyph = (k, tag = 'span') => {
+  const n = el(tag, { className: 'glyph' + (k.seen ? ' met' : ''), lang: 'ja' }, k.kanji);
+  n.style.viewTransitionName = `k${k.kanji.codePointAt(0)}`;
+  return n;
+};
+const kanjiLabel = k => `${k.kanji}, ${k.meanings}, ${k.seen ? `met ${times(k.seen)}` : 'not met yet'}`;
+const tile = k => el('li', {}, el('a', { href: `#k${k.kanji}`, className: 'glyph' + (k.seen ? ' met' : ''), title: `${k.meanings}${k.seen ? ` (met ${times(k.seen)})` : ''}`, ariaLabel: kanjiLabel(k) }, k.kanji));
+// Where a sentence comes from. A one-chapter book often gives its chapter the book's own title.
+const source = s => el('small', {}, 'From ', el('span', { lang: 'ja' }, s.book && s.book !== s.title ? `${s.book}、${s.title}` : s.title));
+const wordRuby = w => el('ruby', { lang: 'ja' }, w.word, el('rt', {}, w.reading));
+
+function wordToLumi(w, sentences) {
+  const link = toLumi(w.word, w.reading, sentences.find(s => s.text.includes(w.word))?.text.trim() ?? '', 'Add to Lumi');
+  link.ariaLabel = `Add ${w.word} to Lumi`;
+  return link;
+}
+
+function kanjiMap(k) {
+  const n = k.around.length, place = i => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return [50 + 38 * Math.cos(a), 47 + 38 * Math.sin(a)]; };
+  const at = new Map(k.around.map((o, i) => [o.kanji, place(i)]));
+  const line = ([x1, y1], [x2, y2], kind) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${kind}"/>`;
+  const map = el('div', { className: 'map' });
+  map.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${k.links.map(([a, b]) => line(at.get(a), at.get(b), 'side')).join('')}${k.around.map((o, i) => line([50, 47], place(i), o.seen ? 'met' : '')).join('')}</svg>`;
+  const put = (node, [x, y]) => { node.style.left = `${x}%`; node.style.top = `${y}%`; return node; };
+  map.append(put(el('div', { className: 'middle' }, glyph(k)), [50, 47]), ...k.around.map((o, i) =>
+    put(el('a', { href: `#k${o.kanji}`, title: o.meanings, ariaLabel: `${kanjiLabel(o)}. Joined by ${o.word.word}, ${o.word.gloss}` }, glyph(o), el('span', { className: 'by', lang: 'ja' }, o.word.word)), place(i))));
+  return map;
+}
+// What the circles and lines mean, using words from the map itself.
+function mapKey(k) {
+  const jp = text => el('span', { lang: 'ja' }, text), row = (sign, ...text) => el('li', {}, el('i', { className: sign, ariaHidden: 'true' }), el('span', {}, ...text));
+  const make = (a, b, word) => [jp(a), ' and ', jp(b), ' make ', jp(word), '.'], first = k.around[0], [side] = k.links;
+  return el('ul', { className: 'key legend' },
+    ...(k.seen || k.around.some(o => o.seen) ? [row('dot met', 'Yellow: a kanji you’ve met while reading. The line to it is yellow too.')] : []),
+    ...(k.seen && k.around.every(o => o.seen) ? [] : [row('dot', 'Purple: a kanji you haven’t met yet.')]),
+    row('solid', 'Solid line: this kanji makes a word with the middle one. The word is written under it. ', ...make(k.kanji, first.kanji, first.word.word)),
+    ...(side ? [row('dotted', 'Dotted line: these two make a word with each other, without the middle one. ', ...make(...side))] : []),
+    el('li', {}, 'Tap a kanji to put it in the middle.'));
+}
+function drawKanji(k) {
+  const part = (title, ...kids) => el('section', {}, el('h2', {}, title), ...kids);
+  const readings = [['On', k.on], ['Kun', k.kun]].filter(([, r]) => r).map(([name, r]) => el('p', {}, el('small', {}, name), ' ', el('span', { lang: 'ja' }, r)));
+  const lines = k.sentences.map(s => el('li', {}, el('a', { href: `#${s.doc_id}-${s.idx + 1}` }, ja(s.text), source(s))));
+  const unmet = k.ahead ? ['You haven’t read a sentence with it yet. It comes up ', times(k.ahead.times), ' in ', ja(k.ahead.book), '.'] : ['You haven’t read a sentence with it yet.'];
+  $('kanji-page').replaceChildren(el('div', { className: 'kanji-page' },
+    el('div', { className: 'sky' }, ...(k.around.length ? [kanjiMap(k),
+mapKey(k)]
+      : [el('div', { className: 'alone' }, glyph(k)), el('p', { className: 'key' }, 'No common words join this one to another kanji.')])),
+    el('div', { className: 'facts' },
+      el('section', {}, el('h1', {}, k.meanings), ...readings, el('p', {}, k.seen ? `You’ve met it ${times(k.seen)}.` : 'Not met yet.')),
+      ...(k.words.length ? [part('Words', el('ul', { className: 'words' }, ...k.words.map(w => el('li', { className: w.seen ? 'met' : '' }, wordRuby(w), el('span', {}, w.gloss, ...(w.seen ? [el('small', {}, ' in your reading')] : [])), ...(hasLumi ? [wordToLumi(w, k.sentences)] : [])))))] : []),
+      ...(k.alike.length ? [part('Easy to mix up', el('ul', { className: 'tiles named' }, ...k.alike.map(o => { const li = tile(o); li.append(el('small', { lang: 'en' }, o.meanings.split(';')[0])); return li; })))] : []),
+      part('Where you’ve read it', lines.length ? el('ul', { className: 'list' }, ...lines) : el('p', {}, ...unmet), ...(k.seen && lines.length === 5 ? [el('p', {}, el('small', {}, 'The latest five.'))] : [])))));
+}
+let cameFrom = ''; // the page the map was opened from
+async function showKanji(character) {
+  stop();
+  const k = await (await api(character ? `/kanji/${encodeURIComponent(character)}` : '/kanji')).json();
+  if (decodeURIComponent(location.hash) !== `#k${character}`) return; // moved on while this was loading
+  const moving = !$('kanji').hidden && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const back = $('kanji-back');
+  back.href = `#${cameFrom}`;
+  back.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-back"/></svg>';
+  back.append(/^\d/.test(cameFrom) ? 'Back to reading' : 'Library');
+  doc = null;
+  const draw = () => {
+    if (character) drawKanji(k);
+    else $('kanji-page').replaceChildren(el('h1', {}, 'Kanji you’ve met'), el('p', { className: 'key' }, k.length ? `${k.length} so far, the ones you’ve seen most first. Pick one to see how it joins up with others.` : 'None yet. They’ll gather here as you read.'), el('ul', { className: 'tiles', lang: 'ja' }, ...k.map(tile)));
+    show('kanji');
+    scrollTo(0, 0);
+  };
+  if (moving) document.startViewTransition(draw); else draw();
 }
 
 $('open-add').onclick = () => $('add-dialog').showModal();
@@ -559,7 +638,7 @@ function spelling(x, brief, part) {
   if (brief) return x.same ? notes.slice(0, 1) : [];
   const more = [
     ...(x.others.length ? [el('p', {}, 'Also written ', j(x.others.join('、')))] : []),
-    ...x.kanji.map(k => el('div', { className: 'kanji' }, el('b', { lang: 'ja' }, k.kanji), el('div', {}, el('p', {}, k.meanings),
+    ...x.kanji.map(k => el('div', { className: 'kanji' }, el('b', { lang: 'ja' }, k.kanji), el('div', {}, el('p', {}, k.meanings, ' ', el('a', { href: `#k${k.kanji}` }, 'See its map')),
       ...(k.words.length ? [el('ul', {}, ...k.words.map(([w, r, gloss]) => el('li', {}, el('ruby', { lang: 'ja' }, w, el('rt', {}, r)), ' ', gloss)))] : [])))),
   ];
   if (x.same) return [el('div', { className: 'spelling' }, ...notes, ...more)];
@@ -573,10 +652,10 @@ const meaning = (m, brief) => el('div', { className: 'meaning' }, el('h3', { lan
 ]));
 /* On an iPhone, Lumi (the flashcard app) opens with a new card filled in: the word and the sentence it was read in. */
 const hasLumi = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-function toLumi(m, s) {
-  const e = m.entries[0], card = { word: m.form, reading: e.reading, sentence: s.text.trim() };
+function toLumi(word, reading, sentence, ...label) {
+  const card = { word, reading, sentence };
   return el('a', { className: 'lumi', href: 'lumi://add?' + Object.entries(card).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&') },
-    'Add ', el('span', { lang: 'ja' }, m.form), ' to Lumi');
+    ...label);
 }
 function mark(nodes = []) {
   document.querySelectorAll('.t.look').forEach(n => n.classList.remove('look'));
@@ -594,7 +673,7 @@ async function lookup(n) {
     const found = await meanings(s, k);
     if (!n.classList.contains('look')) return;
     mark(phraseNodes(n, found[0]));
-    box.replaceChildren(close, ...(found.length ? found.map(m => { const box = meaning(m); if (hasLumi && m.entries[0].senses[0]?.pos !== 'grammar') box.insertBefore(toLumi(m, s), box.querySelector('.spelling')); return box; }) : [el('h3', { lang: 'ja' }, t.base), el('p', {}, 'Not in the dictionary. It may be a name.')]),
+    box.replaceChildren(close, ...(found.length ? found.map(m => { const box = meaning(m); if (hasLumi && m.entries[0].senses[0]?.pos !== 'grammar') box.insertBefore(toLumi(m.form, m.entries[0].reading, s.text.trim(), 'Add ', el('span', { lang: 'ja' }, m.form), ' to Lumi'), box.querySelector('.spelling')); return box; }) : [el('h3', { lang: 'ja' }, t.base), el('p', {}, 'Not in the dictionary. It may be a name.')]),
       el('details', {}, el('summary', {}, 'Wrong reading?'), fixForm(t)));
   } catch (e) { box.replaceChildren(close, el('p', {}, e.message)); }
   box.hidden = false; box.scrollTop = 0;
@@ -742,8 +821,13 @@ $('show-keys').onclick = () => $('keys').showModal();
 $('close-keys').onclick = () => $('keys').close();
 
 const route = () => {
+  const hash = decodeURIComponent(location.hash);
+  const failed = e => { stop(); doc = null; show('library'); $('notice').textContent = e.message; };
+  const [, character] = hash.match(/^#k(.?)$/u) ?? [];
+  if (character !== undefined) return showKanji(character).catch(failed);
+  cameFrom = hash.slice(1);
   const [, isBook, id, at] = location.hash.match(/^#(b?)(\d+)(?:-(\d+))?$/) ?? [];
-  (id ? (isBook ? showBook(id) : showDoc(id, Number(at))) : showLibrary()).catch(e => { stop(); doc = null; show('library'); $('notice').textContent = e.message; });
+  (id ? (isBook ? showBook(id) : showDoc(id, Number(at))) : showLibrary()).catch(failed);
 };
 /* The fox on the front page wags its tail now and then. The picture has to be part of the page for the tail to move by itself. */
 async function wagging() {

@@ -26,7 +26,7 @@ ENDINGS = {"た", "て", "だ", "で", "ず"}
 POTENTIAL = dict(zip("えけせてねべめれげ", "うくすつぬぶむるぐ"))
 
 
-def _open(name: str) -> sqlite3.Connection:
+def open_dict(name: str) -> sqlite3.Connection:
     return sqlite3.connect(f"file:{DICTS / name}.sqlite?mode=ro", uri=True)
 
 
@@ -62,7 +62,7 @@ def lookup(words: list[dict], i: int) -> list[dict]:
     """Matches for word i of a sentence. Each covers words a to b, not including b."""
     if not words[i]["base"]:
         return []
-    with closing(_open("jmdict")) as con, closing(_open("pitch_accent")) as accents, closing(_open("spellings")) as spelled, closing(_open("word_frequency")) as ranks:
+    with closing(open_dict("jmdict")) as con, closing(open_dict("pitch_accent")) as accents, closing(open_dict("spellings")) as spelled, closing(open_dict("word_frequency")) as ranks:
         def match(a, b, limit):
             span = words[a:b]
             forms = _forms(span) if b - a > 1 else list(dict.fromkeys((span[0]["base"], *_forms(span))))

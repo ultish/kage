@@ -25,6 +25,7 @@ uv sync
 # How each word can be spelled, from the full JMdict (Lumi's copy leaves that out).
 if [ ! -s data/spellings.sqlite ]; then
   curl -fL --retry 2 -sS -o data/JMdict_e.gz.part https://www.edrdg.org/pub/Nihongo/JMdict_e.gz
-  uv run python scripts/spellings.py data/JMdict_e.gz.part "$LUMI/kanji_dict.sqlite" data/word_frequency.sqlite data/spellings.sqlite
-  rm data/JMdict_e.gz.part
+  curl -fL --retry 2 -sS -o data/kradfile-u.gz.part https://www.edrdg.org/pub/Nihongo/kradfile-u.gz  # the parts each kanji is made of
+  uv run python scripts/spellings.py data/JMdict_e.gz.part data/kradfile-u.gz.part "$LUMI/kanji_dict.sqlite" data/word_frequency.sqlite data/spellings.sqlite
+  rm data/JMdict_e.gz.part data/kradfile-u.gz.part
 fi

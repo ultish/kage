@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 import books
 import dictionary
 import difficulty
+import kanji
 import text as jp
 import voice
 
@@ -65,6 +66,10 @@ with closing(db()) as _con:
         _con.execute("ALTER TABLE books ADD COLUMN art TEXT")  # a drawn cover chosen in place of the book's own
     if "opened" not in [c["name"] for c in _con.execute("PRAGMA table_info(docs)")]:
         _con.execute("ALTER TABLE docs ADD COLUMN opened TEXT")
+    if "far" not in [c["name"] for c in _con.execute("PRAGMA table_info(docs)")]:
+        _con.execute("ALTER TABLE docs ADD COLUMN far INTEGER NOT NULL DEFAULT 0")  # the furthest sentence reached; pos also moves back
+        _con.execute("UPDATE docs SET far = pos")
+        _con.commit()
     _con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_docs_chapter ON docs(chapter_id)")
 
 
@@ -302,7 +307,7 @@ def get_doc(doc_id: int):
 @app.patch("/api/docs/{doc_id}", status_code=204)
 def save_position(doc_id: int, patch: DocPatch):
     with closing(db()) as con, con:
-        con.execute("UPDATE docs SET pos = ?, opened = strftime('%Y-%m-%d %H:%M:%f') WHERE id = ?", (patch.pos, doc_id))
+        con.execute("UPDATE docs SET pos = ?1, far = max(far, ?1), opened = strftime('%Y-%m-%d %H:%M:%f') WHERE id = ?2", (patch.pos, doc_id))
 
 
 @app.delete("/api/docs/{doc_id}", status_code=204)
@@ -385,6 +390,22 @@ def lookup(body: Lookup):
     if body.i >= len(body.words):
         raise HTTPException(422, "No such word.")
     return dictionary.lookup([w.model_dump() for w in body.words], body.i)
+
+
+@app.get("/api/kanji")
+def met_kanji():
+    """Kanji in what's been read so far, the ones met most first."""
+    with closing(db()) as con, closing(dictionary.open_dict("spellings")) as words:
+        return kanji.everything(words, con)
+
+
+@app.get("/api/kanji/{character}")
+def one_kanji(character: str):
+    with closing(db()) as con, closing(dictionary.open_dict("spellings")) as words:
+        found = kanji.about(words, con, character)
+    if not found:
+        raise HTTPException(404, "Kage doesn’t know that kanji.")
+    return found
 
 
 class Pages(StaticFiles):
