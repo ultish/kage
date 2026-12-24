@@ -25,7 +25,7 @@ def test_meanings_keep_their_part_of_speech(tmp_path):
     dictionaries.jmdict(tmp_path / "in.gz", out)
     assert rows(out, "SELECT * FROM entries") == [(1, "たかい", 1), (2, "ねこ", 0)]
     assert rows(out, "SELECT * FROM headwords") == [("高い", 1), ("ねこ", 2)]
-    assert rows(out, "SELECT * FROM senses") == [(1, 0, "adjective", "high; tall; a"), (1, 1, "adjective", "expensive"), (2, 0, "noun", "cat")]
+    assert rows(out, "SELECT * FROM senses") == [(1, 0, "i-adjective", "high; tall; a"), (1, 1, "i-adjective", "expensive"), (2, 0, "noun", "cat")]
 
 
 def test_pitch_accents(tmp_path):

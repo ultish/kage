@@ -31,8 +31,8 @@ if [ "${1:-}" = --from-source ]; then
   uv run python scripts/dictionaries.py data/{JMdict_e.gz,kanjidic2.xml.gz,accents.txt,tubelex.tsv.xz}.part data
   rm -f data/{JMdict_e.gz,kanjidic2.xml.gz,accents.txt,tubelex.tsv.xz}.part data/spellings.sqlite  # spellings are rebuilt below to match
 elif ! [ -s data/jmdict.sqlite -a -s data/kanji_dict.sqlite -a -s data/pitch_accent.sqlite -a -s data/word_frequency.sqlite ]; then
-  fetch dictionaries.tar.gz https://github.com/ultish/kage/releases/download/dictionaries-1/kage-dictionaries.tar.gz
-  echo "d2cbdcacaba5e306211ffa3beace3ed7b4771d0cb521c17c27d33ea58553af9c  data/dictionaries.tar.gz.part" | shasum -a 256 -c - >/dev/null
+  fetch dictionaries.tar.gz https://github.com/ultish/kage/releases/download/dictionaries-2/kage-dictionaries.tar.gz
+  echo "18088139dbaf9d5bc4e96a69229df8390eaae7d227368efac258cbe18ec69e1c  data/dictionaries.tar.gz.part" | shasum -a 256 -c - >/dev/null
   tar xzf data/dictionaries.tar.gz.part -C data --strip-components 1
   rm data/dictionaries.tar.gz.part
 fi

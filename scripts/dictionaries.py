@@ -4,6 +4,7 @@ usage: dictionaries.py JMdict_e.gz kanjidic2.xml.gz accents.txt tubelex-ja-base-
 
 The ready-made download differs in one file: its word_frequency.sqlite was counted from more than TUBELEX."""
 import gzip
+import io
 import lzma
 import re
 import sqlite3
@@ -14,15 +15,40 @@ from xml.etree import ElementTree
 
 SENSES = GLOSSES = 3  # as many as a word popup shows
 MEANINGS = 6
+# JMdict's codes for kinds of word, by the short names textbooks use. The rest (adverb, particle...) are short already.
+# Lumi's jmdict-index-builder has the same list.
+LABELS = {
+    "noun": "n",
+    "suru verb": "vs vs-s vs-i vs-c",
+    "transitive": "vt",
+    "intransitive": "vi",
+    "expression": "exp",
+    "i-adjective": "adj-i adj-ix",
+    "na-adjective": "adj-na",
+    "no-adjective": "adj-no",
+    "taru-adjective": "adj-t",
+    "before nouns": "adj-f adj-pn",
+    "adverb with と": "adv-to",
+    "ichidan verb": "v1 v1-s vz",
+    "godan verb": "v5u v5u-s v5k v5k-s v5g v5s v5t v5n v5b v5m v5r v5r-i v5aru",
+    "irregular verb": "vk vn vr",
+    "noun suffix": "n-suf",
+    "noun prefix": "n-pref",
+    "number": "num",
+    "verb": "v-unspec",
+    "classical adjective": "adj-ku adj-shiku adj-nari",
+    "classical verb": "v2a-s v2b-k v2b-s v2d-k v2d-s v2g-k v2g-s v2h-k v2h-s v2k-k v2k-s v2m-k v2m-s v2n-s v2r-k v2r-s v2s-s v2t-k v2t-s v2w-s v2y-k v2y-s v2z-s v4b v4g v4h v4k v4m v4n v4r v4s v4t",
+}
+SHORT = {code: name for name, codes in LABELS.items() for code in codes.split()}
 JAPANESE = re.compile("[\u3040-\u30ff\u4e00-\u9fff]+")
 
 
 def elements(path, tag):
-    with gzip.open(path) as f:
-        for _, e in ElementTree.iterparse(f):
-            if e.tag == tag:
-                yield e
-                e.clear()
+    text = re.sub(r'<!ENTITY (\S+) "[^"]*">', lambda m: f'<!ENTITY {m[1]} "{SHORT[m[1]]}">' if m[1] in SHORT else m[0], gzip.open(path, "rt", encoding="utf-8").read())
+    for _, e in ElementTree.iterparse(io.BytesIO(text.encode())):
+        if e.tag == tag:
+            yield e
+            e.clear()
 
 
 def save(path: Path, schema: str, rows: dict[str, list[tuple]], indexes: str):
@@ -52,7 +78,7 @@ def jmdict(source, out: Path):
             pos = [p.text.split("(")[0].strip() for p in s.iter("pos")] or pos  # left out when it's the same as the sense before
             glosses = [g.text for g in s.iter("gloss") if g.text]
             if glosses:
-                found.append((", ".join(pos), "; ".join(glosses[:GLOSSES])))
+                found.append((", ".join(dict.fromkeys(pos)), "; ".join(glosses[:GLOSSES])))
         if kana and found:
             entries.append((seq, kana[0], int(any(True for tag in ("ke_pri", "re_pri") for _ in e.iter(tag)))))
             headwords += [(h, seq) for h in [k.text for k in e.iter("keb")] or kana]
