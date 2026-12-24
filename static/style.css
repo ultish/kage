@@ -306,7 +306,9 @@ a.soft { display: inline-flex; align-items: center; min-height: 44px; padding: 0
 ::view-transition-group(*) { animation-duration: .4s; }
 #kanji .key [lang=ja] { white-space: nowrap; }
 .words .lumi { margin: 0; padding: .3rem .9rem; background: var(--dusk); color: var(--sun); font-size: .9rem; }
-.words .met small { display: block; }
+.words .word { color: inherit; text-decoration: none; }
+.words .where { display: block; width: fit-content; padding-block: .25rem; color: var(--lilac); font-size: .95rem; text-decoration: underline; text-underline-offset: .2em; }
+@media (hover: hover) { .words li:has(.word:hover, .where:hover) .where { color: var(--sun); } }
 @media (max-width: 480px) { .tiles.named { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); } .named li { width: auto; } }
 .tiles .glyph { font-weight: 400; font-size: 1.9rem; }
 .facts p:has(ruby) { line-height: 2; }

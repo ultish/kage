@@ -44,10 +44,10 @@ def about(con, books, k: str) -> dict | None:
     if not row:
         return None
     seen = met(books)
-    read = "\n".join(t for t, in books.execute(f"SELECT s.text {READ}"))
+    last = lambda word: books.execute(f"SELECT s.doc_id, s.idx {READ} AND instr(s.text, ?) ORDER BY d.opened DESC, s.idx DESC LIMIT 1", (word,)).fetchone()
     means = lambda c: MEANS.get(c) or (con.execute("SELECT meanings FROM kanji WHERE character = ?", (c,)).fetchone() or [""])[0]
     node = lambda c: {"kanji": c, "seen": seen[c], "meanings": means(c)}
-    words = [{"word": w, "reading": r, "gloss": g, "seen": w in read}
+    words = [{"word": w, "reading": r, "gloss": g, "seen": (at := last(w)) and dict(at)}
              for w, r, g in con.execute("SELECT word, reading, gloss FROM kanji_words WHERE character = ? ORDER BY ord", (k,))]
     words.sort(key=lambda w: not w["seen"])  # the reader's own words first, then the most common
 

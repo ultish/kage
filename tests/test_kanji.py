@@ -65,3 +65,10 @@ def test_older_libraries_start_from_the_saved_place(tmp_path):
     for _ in range(2):
         subprocess.run([sys.executable, "-c", "import app"], check=True, cwd=Path(__file__).parent.parent, env={**os.environ, "KAGE_DATA": str(tmp_path)})
     assert sqlite3.connect(tmp_path / "kage.sqlite").execute("SELECT pos, far FROM docs").fetchone() == (7, 7)
+
+
+def test_a_word_already_read_points_to_its_latest_sentence(client):
+    doc = read(client, "毎日歩く。今日は雨だ。毎日食べる。明日も食べる。", 2)
+    words = {w["word"]: w["seen"] for w in client.get("/api/kanji/日").json()["words"]}
+    assert words["毎日"] == {"doc_id": doc, "idx": 2} and words["今日"] == {"doc_id": doc, "idx": 1}
+    assert not words["明日"]  # it's in the text, but not read yet

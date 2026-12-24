@@ -246,6 +246,12 @@ function mapKey(k) {
   box.ontoggle = () => { keyOpen = box.open; };
   return box;
 }
+// A word you've read links to the last sentence you read it in.
+function wordRow(w) {
+  if (!w.seen) return [wordRuby(w), el('span', {}, w.gloss)];
+  const href = `#${w.seen.doc_id}-${w.seen.idx + 1}`;
+  return [el('a', { className: 'word', href, tabIndex: -1, ariaHidden: 'true' }, wordRuby(w)), el('span', {}, w.gloss, el('a', { className: 'where', href, ariaLabel: `See sentence with ${w.word}` }, 'See sentence'))];
+}
 function drawKanji(k) {
   const part = (title, ...kids) => el('section', {}, el('h2', {}, title), ...kids);
   const readings = [['On', k.on], ['Kun', k.kun]].filter(([, r]) => r).map(([name, r]) => el('p', {}, el('small', {}, name), ' ', el('span', { lang: 'ja' }, r)));
@@ -257,7 +263,7 @@ mapKey(k)]
       : [el('div', { className: 'alone' }, glyph(k)), el('p', { className: 'key' }, 'No common words join this one to another kanji.')])),
     el('div', { className: 'facts' },
       el('section', {}, el('h1', {}, k.meanings), ...readings, el('p', {}, k.seen ? `You’ve met it ${times(k.seen)}.` : 'Not met yet.')),
-      ...(k.words.length ? [part('Words', el('ul', { className: 'words' }, ...k.words.map(w => el('li', { className: w.seen ? 'met' : '' }, wordRuby(w), el('span', {}, w.gloss, ...(w.seen ? [el('small', {}, ' in your reading')] : [])), ...(hasLumi ? [wordToLumi(w, k.sentences)] : [])))))] : []),
+      ...(k.words.length ? [part('Words', el('ul', { className: 'words' }, ...k.words.map(w => el('li', { className: w.seen ? 'met' : '' }, ...wordRow(w), ...(hasLumi ? [wordToLumi(w, k.sentences)] : [])))))] : []),
       ...(k.alike.length ? [part('Easy to mix up', el('ul', { className: 'tiles named' }, ...k.alike.map(o => { const li = tile(o); li.append(el('small', { lang: 'en' }, o.meanings.split(';')[0])); return li; })))] : []),
       part('Where you’ve read it', lines.length ? el('ul', { className: 'list' }, ...lines) : el('p', {}, ...unmet), ...(k.seen && lines.length === 5 ? [el('p', {}, el('small', {}, 'The latest five.'))] : [])))));
 }
