@@ -72,7 +72,10 @@ and kanji meanings and parts from the group's [KANJIDIC](https://www.edrdg.org/w
 
 Pitch accents on looked-up words come from Uros O.'s [kanjium](https://github.com/mifunetoshiro/kanjium), CC BY-SA 4.0. How common a word is was counted
 from [Aozora Bunko](https://www.aozora.gr.jp/), Japanese Wikipedia and Wikinews (CC BY-SA), [TUBELEX](https://github.com/naist-nlp/tubelex) (BSD 3-Clause) and subtitles.
-The dictionaries are a [download of their own](https://github.com/ultish/kage/releases/tag/dictionaries-1), with their sources and licenses inside.
+
+`scripts/setup.sh` gets these ready-made from [Kage's releases page](https://github.com/ultish/kage/releases/tag/dictionaries-1), with their sources and licenses inside.
+To build them yourself from the original projects, or to get newer ones, run `./scripts/setup.sh --from-source`. Word frequency then comes from TUBELEX alone,
+so difficulty ratings differ a little.
 
 The heading and reading font is [Kaisei Decol](https://fonts.google.com/specimen/Kaisei+Decol) (OFL 1.1, `static/fonts/LICENSE`).
 

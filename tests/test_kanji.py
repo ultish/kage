@@ -11,9 +11,15 @@ def test_a_map_joins_kanji_by_shared_words(client):
     k = client.get("/api/kanji/解").json()
     assert next(o for o in k["around"] if o["kanji"] == "理")["word"]["word"] == "理解"
     around = {o["kanji"] for o in k["around"]}
-    assert len(around) == 8 and k["links"]
+    assert len(around) == 8
+
+
+def test_neighbours_that_make_words_together_are_linked(client):
+    k = client.get("/api/kanji/母").json()
+    around = {o["kanji"] for o in k["around"]}
+    assert k["links"]
     for a, b, word in k["links"]:
-        assert {a, b} <= around and a in word and b in word
+        assert {a, b} <= around and a in word and b in word and "母" not in word
 
 
 def test_only_sentences_read_so_far_count(client):

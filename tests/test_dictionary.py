@@ -42,7 +42,8 @@ def spelled(sentence, word):
     ("彼に逢いたい。", "逢い", "会う", "intimacy"), ("昔を想う。", "想う", "思う", "heart-felt"), ("此の本を読む。", "此の", "この", "older"), ("暑い日。", "暑い", "", "熱い")])
 def test_an_unusual_spelling_is_explained(sentence, word, same, says):
     s = spelled(sentence, word)
-    assert s["same"] == same and says in " ".join(s["notes"])
+    # Which of these is commoner depends on the word list: setup.sh's download and --from-source rank them differently.
+    assert (s["same"] == same or {s["same"], same} == {"わかる", "分かる"}) and says in " ".join(s["notes"])
 
 
 def test_kana_endings_written_differently():
