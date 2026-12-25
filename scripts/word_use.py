@@ -1,9 +1,11 @@
 """Builds word_use.tsv.gz: how often each word is said, and how often it's written in books, per million words.
 
-usage: word_use.py aozorabunko_text tubelex-ja-base-pos.tsv.xz out.tsv.gz
+usage: word_use.py aozorabunko_text tubelex-ja-base-pos.tsv.xz subtitles.json out.tsv.gz
 
-Speech is TUBELEX (YouTube captions). Books are a sample of Aozora Bunko, leaving out works in the spelling used before the war."""
+Speech is TUBELEX (YouTube captions) and film and TV subtitles, as [{"word", "count"}]. TUBELEX splits words like お母さん and 小学校 into
+pieces, so those come from the subtitles alone; words in both get the average. Books are a sample of Aozora Bunko, leaving out works in the spelling used before the war."""
 import gzip
+import json
 import lzma
 import random
 import re
@@ -48,7 +50,7 @@ def books(folder: str) -> dict[str, float]:
     random.Random(1).shuffle(paths)
     total, works, used = Counter(), Counter(), 0
     with Pool(8) as pool:
-        for found in pool.imap_unordered(count, paths[:int(sys.argv[4]) if len(sys.argv) > 4 else WORKS], chunksize=8):
+        for found in pool.imap_unordered(count, paths[:WORKS], chunksize=8):
             if found:
                 total.update(found)
                 works.update(found.keys())
@@ -58,7 +60,13 @@ def books(folder: str) -> dict[str, float]:
     return {w: c / n * 1e6 for w, c in total.items() if works[w] >= MIN_WORKS}
 
 
-def speech(path: str) -> dict[str, float]:
+def subtitles(path: str) -> dict[str, float]:
+    counts = {r["word"]: r["count"] for r in json.loads(Path(path).read_text(encoding="utf-8")) if JAPANESE.fullmatch(r["word"])}
+    n = sum(counts.values())
+    return {w: c / n * 1e6 for w, c in counts.items()}
+
+
+def captions(path: str) -> dict[str, float]:
     total = Counter()
     with lzma.open(path, "rt", encoding="utf-8") as f:
         next(f)  # column names
@@ -71,9 +79,10 @@ def speech(path: str) -> dict[str, float]:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4:
+    if len(sys.argv) != 5:
         sys.exit(__doc__)
-    written, said = books(sys.argv[1]), speech(sys.argv[2])
+    written, online, films = books(sys.argv[1]), captions(sys.argv[2]), subtitles(sys.argv[3])
+    said = {w: (online[w] + films.get(w, 0)) / 2 if w in online else films[w] for w in {*online, *films}}
     rows = [(w, said.get(w, 0), written.get(w, 0)) for w in sorted({*written, *said})]
-    with open(sys.argv[3], "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as f:
+    with open(sys.argv[4], "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as f:
         f.write("".join(f"{w}\t{s:.2f}\t{b:.2f}\n" for w, s, b in rows if s >= .2 or b >= .2).encode())

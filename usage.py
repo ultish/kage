@@ -7,7 +7,9 @@ from pathlib import Path
 from text import KANJI
 
 COUNTS = Path(__file__).parent / "word_use.tsv.gz"
-EVERYDAY, SAID, WRITTEN, BOOKISH = 30, 3, 3, 4  # said this often; said at all often; written this often, and this many times more than it's said
+EVERYDAY, SOMETIMES, SAID, WRITTEN = 30, 10, 3, 3  # how often
+BOOKISH = 5  # times more written than said; twice that for a word that's said sometimes
+NUMBER = re.compile("[二三四五六七八九十]|一[月日つ人]")  # captions write 9月 where books write 九月, so these can't be compared
 ORDER = {"everyday": 0, "less common": 1, "bookish": 2, "rare": 3}
 
 
@@ -26,6 +28,8 @@ def about(con, seq: int, form: str = "") -> dict | None:
     A spelling or reading that belongs to a more common word is left out, unless it's the one written here."""
     reading, common = con.execute("SELECT reading, is_common FROM entries WHERE entry_seq = ?", (seq,)).fetchone()
     spellings = {w for w, in con.execute("SELECT headword FROM headwords WHERE entry_seq = ?", (seq,))}
+    if any(map(NUMBER.match, spellings)):
+        return None
     if not common:
         spellings -= {w for w, in con.execute("""SELECT h.headword FROM headwords h JOIN entries e USING (entry_seq)
           WHERE e.is_common AND h.headword IN (SELECT headword FROM headwords WHERE entry_seq = ?)""", (seq,))}
@@ -40,7 +44,7 @@ def about(con, seq: int, form: str = "") -> dict | None:
     said, written = (sum(c) for c in zip(*counts))
     if said >= EVERYDAY:
         kind = "everyday"
-    elif written >= WRITTEN and written >= BOOKISH * said:
+    elif written >= WRITTEN and written >= BOOKISH * said * (1 if said < SOMETIMES else 2):
         kind = "bookish"
     else:
         kind = "less common" if said >= SAID else "rare"

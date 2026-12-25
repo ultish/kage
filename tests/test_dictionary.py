@@ -61,9 +61,14 @@ def test_common_spellings_and_kana_are_left_alone():
 
 @pytest.mark.parametrize("word, kind", [
     ("食べる", "everyday"), ("手袋", "less common"), ("佇む", "bookish"), ("俯く", "bookish"), ("眼差し", "rare"),
-    ("狐", "less common")])  # written キツネ more often than 狐
+    ("狐", "less common"),  # written キツネ more often than 狐
+    ("母親", "everyday"), ("お母さん", "everyday"), ("祖母", "less common"), ("小学校", "less common")])  # some word lists split these up
 def test_how_a_word_is_used(word, kind):
     assert look(word, word)[0]["entries"][0]["use"]["kind"] == kind
+
+
+def test_numbers_are_not_labelled():
+    assert look("九月", "九月")[0]["entries"][0]["use"] is None
 
 
 def test_an_everyday_word_in_an_unusual_spelling():

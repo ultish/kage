@@ -4,19 +4,19 @@
 
 Shadowing practice: paste Japanese text or open a PDF, EPUB, MOBI or text file, then listen and repeat sentence by sentence.
 
-![The reader: the current word lit up as the voice speaks, furigana above the kanji, and the pitch drawn below](docs/images/reader.png)
+![The reader: the sentence being read has its pitch drawn above the words, lit up as the voice speaks, and the rest has furigana](docs/images/reader.png)
 
 ![The library: the text read last, then a shelf of books with how hard each one is at your level, the kanji you've met and starred sentences](docs/images/library.png)
 
 <p align="center">
   <img src="docs/images/phone-library.png" alt="The library on a phone" width="32%">
   <img src="docs/images/phone-book.png" alt="A book on a phone, with the chapter you're up to" width="32%">
-  <img src="docs/images/phone-meaning.png" alt="Tapping a word on a phone shows the phrase 遊びに行く and its meaning" width="32%">
+  <img src="docs/images/phone-meaning.png" alt="Tapping a word on a phone shows 恐る恐る, its meaning, and that it's bookish: more common in books than in speech" width="32%">
 </p>
 
 Press a kanji to see which words join it to others. The yellow ones are kanji you've met while reading.
 
-![The kanji map: 母 in the middle, joined to 親, 子, 父 and others by the words they make together](docs/images/kanji.png)
+![The kanji map: 母 in the middle, joined to 親, 父, 祖 and others by the words they make together](docs/images/kanji.png)
 
 ## Works with Lumi
 
@@ -54,9 +54,11 @@ The books pictured are out of copyright, from [Aozora Bunko](https://www.aozora.
 
 Keys: press `?` in the reader for the list. Space pauses and resumes, R repeats, E stops at the end of the sentence.
 
-Each word you look up says whether it's **Everyday**, **Less common**, **Bookish** (much more common in books than in speech) or **Rare**. The kanji map shows the same labels. The books counted are out of copyright, so some bookish words are really old-fashioned ones.
+Each word you look up says whether it's **Everyday**, **Less common**, **Bookish** (much more common in books than in speech) or **Rare**. The kanji map shows the same labels. The books counted are out of copyright, so some bookish words are really old-fashioned or formal ones.
 
 **Pitch** (P) puts the high and low given to the voice right above the sentence you're on, lit up kana by kana as it speaks. **Silent** (V) runs through it again in silence, as slowly as you like, so you can speak along. The accent on a looked-up word comes from the dictionary, so the two can differ.
+
+**Options** holds the mode, speed, voice and furigana. Those, and your place in each text, follow you from one device to another when they open the same Kage.
 
 Word highlighting is estimated from mora counts, because the voice model doesn't report word timings.
 Scanned PDFs aren't supported; there is no OCR.
@@ -76,7 +78,7 @@ and kanji meanings and parts from the group's [KANJIDIC](https://www.edrdg.org/w
 Pitch accents on looked-up words come from Uros O.'s [kanjium](https://github.com/mifunetoshiro/kanjium), CC BY-SA 4.0. How common a word is was counted
 from [Aozora Bunko](https://www.aozora.gr.jp/), Japanese Wikipedia and Wikinews (CC BY-SA), [TUBELEX](https://github.com/naist-nlp/tubelex) (BSD 3-Clause) and subtitles.
 
-`word_use.tsv.gz` holds how often a word is said (TUBELEX, license in `word_use.LICENSE`) and written (2,793 works from [Aozora Bunko](https://github.com/aozorahack/aozorabunko_text)), counted by `scripts/word_use.py`.
+`word_use.tsv.gz` holds how often a word is said (TUBELEX, license in `word_use.LICENSE`, and subtitles) and written (2,793 works from [Aozora Bunko](https://github.com/aozorahack/aozorabunko_text)), counted by `scripts/word_use.py`.
 
 `scripts/setup.sh` gets the rest ready-made from [Kage's releases page](https://github.com/ultish/kage/releases/tag/dictionaries-2), with their sources and licenses inside.
 To build them yourself from the original projects, or to get newer ones, run `./scripts/setup.sh --from-source`. Word frequency then comes from TUBELEX alone,
