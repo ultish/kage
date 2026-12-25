@@ -53,7 +53,7 @@ The books pictured are out of copyright, from [Aozora Bunko](https://www.aozora.
 
 Keys: press `?` in the reader for the list. Space pauses and resumes, R repeats, E stops at the end of the sentence.
 
-**Pitch** (P) opens a panel with the high and low given to the voice, lit up kana by kana as it speaks. **Replay without voice** (V) runs through it again in silence, as slowly as you like, so you can speak along. The accent on a looked-up word comes from the dictionary, so the two can differ.
+**Pitch** (P) opens a panel with the high and low given to the voice, lit up kana by kana as it speaks. **Silent** (V) runs through it again in silence, as slowly as you like, so you can speak along. The accent on a looked-up word comes from the dictionary, so the two can differ.
 
 Word highlighting is estimated from mora counts, because the voice model doesn't report word timings.
 Scanned PDFs aren't supported; there is no OCR.

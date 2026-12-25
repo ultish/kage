@@ -61,8 +61,8 @@
   <section id="pitch" aria-label="Pitch" hidden>
     <div id="contours"></div>
     <div class="bar">
-      <button id="quiet" title="Replay without voice (V)">Replay without voice</button>
-      <select id="quiet-speed" aria-label="Speed without voice"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select>
+      <button id="quiet" aria-label="Silent replay" title="Silent replay (V)"><svg class="i" aria-hidden="true"><use href="#i-replay"/></svg>Silent</button>
+      <select id="quiet-speed" aria-label="Silent replay speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select>
       <button id="close-pitch">Close</button>
     </div>
   </section>
@@ -75,27 +75,34 @@
       <label>Note <textarea id="note" rows="2" maxlength="5000"></textarea></label>
     </div>
     <p id="status" role="status"></p>
-    <div class="transport">
-      <button id="prev" aria-label="Previous sentence" title="Previous sentence (←)"><svg class="i " aria-hidden="true"><use href="#i-prev"/></svg></button>
-      <button id="back-word" aria-label="Back a word" title="Back a word (B)"><svg class="i " aria-hidden="true"><use href="#i-word"/></svg></button>
-      <button id="play" aria-label="Play" title="Play or pause (Space)"><svg class="i on-pause" aria-hidden="true"><use href="#i-play"/></svg><svg class="i on-play" aria-hidden="true"><use href="#i-pause"/></svg></button>
-      <button id="replay" aria-label="Replay sentence" title="Replay sentence (R)"><svg class="i " aria-hidden="true"><use href="#i-replay"/></svg></button>
-      <button id="next" aria-label="Next sentence" title="Next sentence (→)"><svg class="i " aria-hidden="true"><use href="#i-next"/></svg></button>
+    <div class="deck">
+      <div class="side" id="pitch-side"></div>
+      <div class="transport">
+        <button id="prev" aria-label="Previous sentence" title="Previous sentence (←)"><svg class="i " aria-hidden="true"><use href="#i-prev"/></svg></button>
+        <button id="back-word" aria-label="Back a word" title="Back a word (B)"><svg class="i " aria-hidden="true"><use href="#i-word"/></svg></button>
+        <button id="play" aria-label="Play" title="Play or pause (Space)"><svg class="i on-pause" aria-hidden="true"><use href="#i-play"/></svg><svg class="i on-play" aria-hidden="true"><use href="#i-pause"/></svg></button>
+        <button id="replay" aria-label="Replay sentence" title="Replay sentence (R)"><svg class="i " aria-hidden="true"><use href="#i-replay"/></svg></button>
+        <button id="next" aria-label="Next sentence" title="Next sentence (→)"><svg class="i " aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="side"><button id="open-options" popovertarget="options">Options</button></div>
     </div>
-    <div class="options" id="options" popover>
+    <div id="options" popover>
       <div class="top sheet-only"><h2>Options</h2><button popovertarget="options" popovertargetaction="hide">Close</button></div>
-      <label>Mode <select id="mode">
-        <option value="listen">Listen</option><option value="echo">Echo (waits for you)</option><option value="loop">Loop sentence</option>
-      </select></label>
-      <label>Speed <select id="speed"><option>0.6</option><option>0.75</option><option>0.9</option><option selected>1</option><option>1.15</option><option>1.3</option></select></label>
-      <label>Voice <select id="voice"><option value="misa">Misa</option><option value="mikasa">Mikasa</option></select></label>
-      <label class="bare"><span class="sheet-only">Furigana</span> <select id="furigana" aria-label="Furigana"><option value="off">No furigana</option><option value="now" selected>Furigana: this sentence</option><option value="all">Furigana: all</option></select></label>
-      <button id="prev-chapter" class="chapter">Previous chapter</button>
-      <button id="next-chapter" class="chapter">Next chapter</button>
-      <button id="show-pitch" aria-pressed="false">Pitch</button>
-      <button id="hide" aria-pressed="false">Hide text</button>
-      <button id="more" aria-expanded="false" aria-controls="details">Fix / note</button>
-      <button id="show-keys">Shortcuts</button>
+      <!-- Each list is shown as a row of buttons, see choices() -->
+      <div class="choice"><span>Mode</span><select id="mode" hidden>
+        <option value="listen">Listen</option><option value="echo" data-short="Echo">Echo (waits for you)</option><option value="loop" data-short="Loop">Loop sentence</option>
+      </select></div>
+      <div class="choice"><span>Speed</span><select id="speed" hidden><option>0.6</option><option>0.75</option><option>0.9</option><option selected>1</option><option>1.15</option><option>1.3</option></select></div>
+      <div class="choice"><span>Voice</span><select id="voice" hidden><option value="misa">Misa</option><option value="mikasa">Mikasa</option></select></div>
+      <div class="choice"><span>Furigana</span><select id="furigana" hidden><option value="off" data-short="Off">No furigana</option><option value="now" data-short="This sentence" selected>Furigana: this sentence</option><option value="all" data-short="All">Furigana: all</option></select></div>
+      <div class="acts">
+        <button id="prev-chapter" class="chapter">Previous chapter</button>
+        <button id="next-chapter" class="chapter">Next chapter</button>
+        <button id="show-pitch" aria-pressed="false" title="Show or hide pitch (P)">Pitch</button>
+        <button id="hide" aria-pressed="false">Hide text</button>
+        <button id="more" aria-expanded="false" aria-controls="details">Fix / note</button>
+        <button id="show-keys">Shortcuts</button>
+      </div>
     </div>
   </footer>
 </main>
@@ -121,7 +128,7 @@
     <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Slower or faster</dd></div>
     <div><dt><kbd>F</kbd></dt><dd>Change furigana</dd></div>
     <div><dt><kbd>P</kbd></dt><dd>Show or hide pitch</dd></div>
-    <div><dt><kbd>V</kbd></dt><dd>Replay the pitch without the voice</dd></div>
+    <div><dt><kbd>V</kbd></dt><dd>Silent replay: the pitch without the voice</dd></div>
     <div><dt><kbd>H</kbd></dt><dd>Hide or show the text</dd></div>
     <div><dt><kbd>S</kbd></dt><dd>Mark as hard</dd></div>
     <div><dt><kbd>N</kbd></dt><dd>Write a note</dd></div>

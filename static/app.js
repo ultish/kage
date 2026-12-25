@@ -738,6 +738,7 @@ function closeWord() { $('word').hidden = true; mark(); }
 
 async function lookup(n) {
   hidePeek(); pause();
+  closeSheet();
   const { s, k } = wordAt.get(n), t = s.tokens[k], box = $('word');
   const close = el('button', { type: 'button', onclick: closeWord }, 'Close');
   mark([n]);
@@ -840,17 +841,24 @@ $('voice').onchange = () => { if (playing) playCurrent(); else held = false; };
 $('level').onchange = () => { if (!$('library').hidden) showLibrary(); };
 $('prev-chapter').onclick = () => { closeSheet(); openChapter(doc.prev, false); };
 $('next-chapter').onclick = () => { closeSheet(); openChapter(doc.next, false); };
-/* The chapter buttons sit by the sentence count on wide screens and with the options on phones. */
-const wide = matchMedia('(min-width: 641px)');
-const placeChapters = () => (wide.matches ? $('count') : $('show-pitch')).before($('prev-chapter'), $('next-chapter'));
-wide.addEventListener('change', placeChapters);
-placeChapters();
+/* Phones keep these with the options. Wide screens have room for the chapters by the sentence count and for pitch beside the player,
+   and there the options stay open while you play, so voices and speeds are easy to compare. */
+const wide = matchMedia('(min-width: 641px)'), roomy = matchMedia('(min-width: 900px)');
+function place() {
+  $('options').popover = wide.matches ? 'manual' : 'auto';
+  if (wide.matches) { $('count').before($('prev-chapter'), $('next-chapter')); $('pitch-side').prepend($('show-pitch')); }
+  else $('hide').before($('prev-chapter'), $('next-chapter'), $('show-pitch'));
+  if (roomy.matches) $('pitch-side').append($('quiet'), $('quiet-speed'));
+  else $('close-pitch').before($('quiet'), $('quiet-speed'));
+}
+for (const size of [wide, roomy]) size.addEventListener('change', place);
+place();
 $('furigana').onchange = showFurigana;
 $('show-pitch').onclick = () => {
   const on = $('show-pitch').getAttribute('aria-pressed') !== 'true';
   $('show-pitch').setAttribute('aria-pressed', on); localStorage.setItem('pitch-panel', on);
   if (!on && quiet) { quiet = 0; setStatus(''); }
-  closeSheet();
+  if (!wide.matches) closeSheet();
   showPitch().catch(e => setStatus(e.message));
 };
 $('open-pitch').onclick = $('close-pitch').onclick = () => $('show-pitch').click();
@@ -865,6 +873,16 @@ for (const id of ['mode', 'speed', 'voice', 'furigana', 'level', 'quiet-speed'])
   if (saved && [...$(id).options].some(o => o.value === saved)) $(id).value = saved;
   $(id).addEventListener('change', () => { localStorage.setItem(id, $(id).value); $(id).blur(); });
 }
+/* Shows a list as a row of buttons, so every choice is in view and one click away. */
+function choices(id) {
+  const list = $(id), row = el('div', { className: 'seg', role: 'group', ariaLabel: list.previousElementSibling.textContent });
+  const buttons = [...list.options].map(o => el('button', { type: 'button', title: o.text, onclick: () => { list.value = o.value; list.dispatchEvent(new Event('change')); } }, o.dataset.short ?? o.text));
+  const show = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', i === list.selectedIndex));
+  row.append(...buttons); list.after(row);
+  list.addEventListener('change', show); show();
+}
+['mode', 'speed', 'voice', 'furigana'].forEach(choices);
+
 /* Keyboard */
 function choose(id, step, wrap) {
   const list = $(id), n = list.options.length, i = list.selectedIndex + step;
@@ -881,6 +899,7 @@ function toggleLoop() {
 }
 function writeNote() { pause(); if ($('details').hidden) $('more').click(); $('note').focus(); }
 function closePanels() {
+  if ($('options').matches(':popover-open')) return closeSheet();
   const top = !$('word').hidden || !$('details').hidden;
   hidePeek(); closeWord();
   if (!$('details').hidden) $('more').click();
@@ -907,6 +926,7 @@ $('show-keys').onclick = () => $('keys').showModal();
 $('close-keys').onclick = () => $('keys').close();
 
 const route = () => {
+  closeSheet();
   const hash = decodeURIComponent(location.hash);
   const failed = e => { stop(); doc = null; show('library'); $('notice').textContent = e.message; };
   const [, character] = hash.match(/^#k(.?)$/u) ?? [];

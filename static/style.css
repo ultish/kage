@@ -131,11 +131,6 @@ footer { padding: .5rem 1rem calc(.9rem + env(safe-area-inset-bottom)); }
 #play.playing .on-play { display: block; }
 #star[aria-pressed=true] { color: var(--sun); }
 #star[aria-pressed=true] .i { fill: currentColor; }
-.options { display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: .5rem .6rem; margin-top: .75rem; font-size: .9rem; }
-.options label { display: flex; align-items: center; gap: .4rem; }
-.options select { width: auto; min-height: 44px; padding: .3rem .5rem; border: 0; background: var(--dusk); color: var(--lamp); }
-.options button { background: var(--dusk); }
-.options button[aria-pressed=true], .options button[aria-expanded=true] { background: var(--lamp); color: var(--night); }
 #details { display: grid; gap: .6rem; max-width: 40rem; margin: 0 auto .5rem; }
 #details input, #details textarea { color: var(--night); }
 @media (max-height: 640px) { #hill { display: none; } }
@@ -160,30 +155,47 @@ kbd { display: inline-block; min-width: 1.9rem; padding: .1rem .5rem; border-rad
 #reader header h2 { flex: 1; }
 #burger { padding: 10px; }
 #text { scroll-padding-block: 2.5rem 3.5rem; }
-/* The options are a plain row under the player on wide screens and a sheet behind the burger on phones. */
-.options { color: inherit; }
+/* The options are a panel above their button on wide screens and a sheet behind the burger on phones. */
+#options { max-height: 80dvh; overflow-y: auto; border: 0; background: var(--dusk); color: var(--lamp); }
+#options:popover-open { display: grid; gap: .75rem; }
+#options button { background: var(--night); }
+.choice { display: grid; grid-template-columns: 5rem 1fr; align-items: center; }
+.seg { display: flex; padding: 4px; border-radius: 99px; background: var(--night); }
+#options .seg button { flex: 1 1 auto; min-height: 40px; min-width: 0; padding: .2rem .45rem; background: none; white-space: nowrap; }
+#options .seg button[aria-pressed=true] { background: var(--sun); color: var(--night); }
+.acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.acts button { padding-inline: .5rem; white-space: nowrap; }
+.acts button:disabled { opacity: .45; cursor: default; }
+#options .acts button[aria-pressed=true], #options .acts button[aria-expanded=true] { background: var(--lamp); color: var(--night); }
+.side { display: flex; align-items: center; gap: .5rem; font-size: .95rem; }
+.side + .transport + .side { justify-content: end; }
+.side button, .side select { width: auto; min-height: 44px; padding: .3rem .9rem; border: 0; background: var(--dusk); color: var(--lamp); white-space: nowrap; }
+.side select { padding-inline: .5rem; }
+.side button[aria-pressed=true], #reader:has(#options:popover-open) #open-options { background: var(--lamp); color: var(--night); }
+#reader:has(#pitch[hidden]) :is(#quiet, #quiet-speed) { display: none; }
+#quiet { display: inline-flex; align-items: center; gap: .35rem; }
+#quiet .i { width: 18px; height: 18px; }
 @media (min-width: 641px) {
-  /* The title, the page and the options share one width. */
-  #reader header, .options { width: min(100% - 24px, 76rem); margin-inline: auto; }
+  /* The title, the page and the player share one width. */
+  #reader header, .deck { width: min(100% - 24px, 76rem); margin-inline: auto; }
   #reader header { padding-inline: 0; }
+  footer { padding-inline: 0; }
   #back { margin-left: -10px; }
   #star { margin-right: -10px; }
   #reader header .chapter { flex: none; background: var(--dusk); font-size: .9rem; }
   #reader header .chapter:disabled { opacity: .45; cursor: default; }
-  #burger, .sheet-only { display: none; }
-  .options { display: flex; position: static; height: auto; margin-block: .75rem 0; padding: 0; border: 0; background: none; overflow: visible; }
+  #burger, .sheet-only, #close-pitch { display: none; }
+  .deck { display: grid; grid-template-columns: 1fr minmax(0, 24rem) 1fr; align-items: center; }
+  .transport { width: 100%; }
+  #options { inset: auto max(12px, (100vw - 76rem) / 2) calc(.9rem + 76px + env(safe-area-inset-bottom)) auto; width: 27rem; margin: 0; padding: 1.1rem 1.25rem 1.25rem; border-radius: 24px; font-size: .95rem; box-shadow: 0 12px 40px rgb(36 28 74 / .45); }
 }
+@media (min-width: 900px) { #pitch .bar { display: none; } } /* its buttons are beside the player */
 @media (max-width: 640px) {
-  .options:not(:popover-open) { display: none; }
-  .options:popover-open { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; position: fixed; inset: auto 0 0; width: 100%; max-width: none; margin: 0; padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); border: 0; border-radius: 24px 24px 0 0; background: var(--dusk); color: var(--lamp); font-size: 1rem; }
-  .options::backdrop { background: rgb(36 28 74 / .6); }
-  .options .top, .options label { grid-column: 1 / -1; }
-  .options label { display: grid; grid-template-columns: 6rem 1fr; }
-  .options select { width: 100%; }
-  .options select, .options button { background: var(--night); }
-  .options .top h2 { font-size: 1.3rem; }
-  .options > button { padding-inline: .5rem; }
-  .options button[aria-pressed=true], .options button[aria-expanded=true] { background: var(--lamp); }
+  #options { position: fixed; inset: auto 0 0; width: 100%; max-width: none; margin: 0; padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; }
+  #options::backdrop { background: rgb(36 28 74 / .6); }
+  #options .top h2 { font-size: 1.3rem; }
+  .acts { grid-template-columns: 1fr 1fr; }
+  .side { display: none; }
   #stage { width: calc(100% - 16px); border-radius: 18px 18px 0 0; }
   #text { padding: 1rem 1.1rem 0; line-height: 2.35; }
   #hill { height: 52px; }
@@ -215,7 +227,6 @@ kbd { display: inline-block; min-width: 1.9rem; padding: .1rem .5rem; border-rad
 .chapter-link { display: block; width: 100%; margin: 0 0 1.25rem; padding: .5rem 1rem; border: 2px solid var(--hill); border-radius: 14px; color: var(--night); font: 700 1.1rem/1.9 var(--serif); text-align: left; }
 .chapter-link small { display: block; font: 400 .85rem/1.4 "Hiragino Sans", system-ui, sans-serif; }
 p + .chapter-link { margin-top: 2rem; }
-.options button:disabled { opacity: .45; cursor: default; }
 #tail { transform-origin: 124px 172px; }
 .t.look { background: #f6b7c8; color: var(--night); border-radius: 4px; }
 .meaning + .meaning, #word .meaning + details { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid rgb(201 190 235 / .3); }
