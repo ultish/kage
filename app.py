@@ -281,12 +281,12 @@ def list_stars():
 
 @app.get("/api/recent")
 def recent_doc():
-    """The text read last, or null."""
+    """The text to carry on with, or null: the one read last, but a finished pasted text only if there's nothing else."""
     with closing(db()) as con:
         row = con.execute("""
           SELECT d.id, d.title, d.pos, b.title AS book, (SELECT count(*) FROM sentences s WHERE s.doc_id = d.id) AS total
           FROM docs d LEFT JOIN chapters c ON c.id = d.chapter_id LEFT JOIN books b ON b.id = c.book_id
-          ORDER BY d.opened IS NULL, d.opened DESC, d.id DESC LIMIT 1""").fetchone()
+          ORDER BY d.opened IS NULL, d.chapter_id IS NULL AND d.pos + 1 >= total, d.opened DESC, d.id DESC LIMIT 1""").fetchone()
     return dict(row) if row else None
 
 
@@ -302,6 +302,16 @@ def get_doc(doc_id: int):
           WHERE book_id = ? AND idx {sign} ? ORDER BY idx {order} LIMIT 1""", (doc["book_id"], doc["idx"])).fetchone()
         prev, after = near("DESC", "<"), near("ASC", ">")
         return {**dict(doc), "prev": prev and dict(prev), "next": after and dict(after), "sentences": [dict(r) for r in rows]}
+
+
+@app.get("/api/docs/{doc_id}/pos")
+def get_position(doc_id: int):
+    """Just the place, for a page that's already open to check."""
+    with closing(db()) as con:
+        row = con.execute("SELECT pos FROM docs WHERE id = ?", (doc_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Text not found.")
+    return row["pos"]
 
 
 @app.patch("/api/docs/{doc_id}", status_code=204)

@@ -130,17 +130,22 @@ function showStars(stars) {
   $('all-stars').textContent = everyStar ? 'Show fewer' : `Show all ${stars.length}`;
   $('all-stars').onclick = () => { everyStar = !everyStar; showStars(stars); };
 }
+let heroShows = '';
+function showHero(recent) {
+  heroShows = JSON.stringify(recent);
+  $('hero-title').replaceChildren(ja(recent ? recent.book ?? recent.title : '何を読む？'));
+  $('hero-note').replaceChildren(...(!recent ? ['Add a book or some Japanese text to start shadowing.']
+    : [...(recent.book ? [ja(recent.title), ', sentence'] : ['Sentence']), ` ${recent.pos + 1} of ${recent.total}`]));
+  $('hero-go').hidden = !recent;
+  if (recent) $('hero-go').href = `#${recent.id}`;
+}
 async function showLibrary() {
   stop();
   doc = null;
   show('library');
   $('notice').textContent = '';
   const [books, docs, recent, stars, met] = await Promise.all(['/books', '/docs', '/recent', '/stars', '/kanji'].map(async p => (await api(p)).json()));
-  $('hero-title').replaceChildren(ja(recent ? recent.book ?? recent.title : '何を読む？'));
-  $('hero-note').replaceChildren(...(!recent ? ['Add a book or some Japanese text to start shadowing.']
-    : [...(recent.book ? [ja(recent.title), ', sentence'] : ['Sentence']), ` ${recent.pos + 1} of ${recent.total}`]));
-  $('hero-go').hidden = !recent;
-  if (recent) $('hero-go').href = `#${recent.id}`;
+  showHero(recent);
   showStars(stars);
   $('kanji-section').hidden = !met.length;
   $('met').replaceChildren(...met.slice(0, 14).map(tile));
@@ -363,6 +368,34 @@ function bring(n) {
   movedAt = performance.now();
   n.scrollIntoView({ block: n.offsetHeight > $('text').clientHeight * .8 ? 'start' : 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
+/* doc.pos is the place the server has. When another device moves it, a page that's open follows, unless it's in use:
+   playing, showing a word, being typed in, or looking at a sentence that isn't the reader's place. */
+let placing = 0;
+function savePlace(i) {
+  const d = doc;
+  placing++;
+  send('PATCH', `/docs/${d.id}`, { pos: i }).then(() => { d.pos = i; }).catch(() => {}).finally(() => { placing--; });
+}
+async function catchUp() {
+  if (document.hidden) return;
+  if (!$('library').hidden) {
+    const recent = await (await api('/recent')).json();
+    if (!$('library').hidden && JSON.stringify(recent) !== heroShows) showHero(recent);
+    return;
+  }
+  const d = doc, was = d?.pos;
+  const free = () => doc === d && !$('reader').hidden && !placing && !playing && !quiet && cur === was && d.pos === was
+    && $('word').hidden && !document.activeElement?.matches('input, textarea, select');
+  if (!d || !free()) return;
+  const pos = await (await api(`/docs/${d.id}/pos`)).json();
+  if (pos === was || pos >= spans.length || !free()) return;
+  stop();
+  d.pos = pos;
+  await select(pos, true);
+}
+const check = () => catchUp().catch(() => {}); // offline: the next check will do
+for (const [on, type] of [[document, 'visibilitychange'], [window, 'focus'], [window, 'pageshow']]) on.addEventListener(type, check);
+setInterval(check, 4000);
 async function select(i, keepPlace = false) {
   spans[cur]?.classList.remove('now');
   spans[cur]?.querySelector('.on')?.classList.remove('on');
@@ -372,14 +405,13 @@ async function select(i, keepPlace = false) {
   bring(span);
   $('say').value = s.say; $('note').value = s.note;
   showStar(); setStatus(''); $('count').textContent = `${i + 1} of ${spans.length}`;
-  if (!keepPlace) send('PATCH', `/docs/${doc.id}`, { pos: i }).catch(() => {});
+  if (!keepPlace) savePlace(i);
   if (!s.tokens) { s.tokens = await (await api(`/sentences/${s.id}/tokens`)).json(); }
   if (!s.drawn) draw(i);
   showPitch().catch(() => { $('pitch').hidden = true; });
 }
 
-/* Pitch: the high and low the voice is given, one box per mora. */
-let beats = [];
+/* Pitch: the high and low, one box per mora. */
 function contour(moras) {
   const drop = moras.findIndex(([, high], i) => high && moras[i + 1] && !moras[i + 1][1]);
   const label = moras.map(m => m[0]).join('') + (drop < 0 ? ', no drop' : `, drops after ${moras[drop][0]}`);
@@ -393,32 +425,63 @@ function accent(kana, drop) {
   const moras = kana.match(/[^ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ][ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]?/g) ?? [];
   return moras.map((k, i) => [k, drop === 1 ? i === 0 : i > 0 && (!drop || i < drop)]);
 }
+/* The pitch panel, opened with a tap: a box for each mora, lit up in turn as the voice says it. */
+const pitchOpen = () => $('show-pitch').getAttribute('aria-pressed') === 'true';
+let beats = [];
 async function showPitch() {
-  const box = $('pitch'), i = cur, s = doc.sentences[i];
+  const box = $('pitch'), strip = $('contours'), s = doc.sentences[cur], opening = box.hidden;
   beats = [];
-  if ($('show-pitch').getAttribute('aria-pressed') !== 'true') { box.hidden = true; return; }
+  if (!pitchOpen()) { box.hidden = true; return; }
   s.pitch ??= await (await api(`/sentences/${s.id}/pitch`)).json();
-  if (doc?.sentences[cur] !== s) return;
-  box.replaceChildren(...s.pitch.map(p => contour(p.moras)));
+  if (doc?.sentences[cur] !== s || !pitchOpen()) return;
+  strip.replaceChildren(...s.pitch.map(p => contour(p.moras)));
   box.hidden = !s.pitch.length;
-  box.scrollTop = box.scrollLeft = 0;
+  strip.scrollTop = strip.scrollLeft = 0;
+  if (opening) bring(spans[cur]); // the text has less room now
   const total = s.pitch.reduce((n, p, k) => n + p.moras.length + (p.pause && k < s.pitch.length - 1 ? 2.5 : 0), 0);
   let at = 0;
-  s.pitch.forEach((p, k) => {
-    [...box.children[k].children].forEach(n => { beats.push({ n, from: at / total, to: (at + 1) / total }); at++; });
+  beats = s.pitch.flatMap((p, k) => {
+    const boxes = [...strip.children[k].children].map(n => ({ n, from: at / total, to: ++at / total }));
     if (p.pause) at += 2.5;
+    return boxes;
   });
 }
+/* t runs from 0 to 1 through what's said; anything below 0 goes back to the start. */
 function lightBeat(t) {
+  const strip = $('contours');
+  if (t < 0) strip.scrollTop = strip.scrollLeft = 0;
   for (const b of beats) {
     const on = t >= b.from && t < b.to;
     if (on && !b.n.classList.contains('on')) {
-      const box = $('pitch'), top = b.n.parentElement.offsetTop - box.offsetTop;
-      if (top < box.scrollTop || top + b.n.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top - 8;
-      if (box.scrollWidth > box.clientWidth) box.scrollLeft += b.n.getBoundingClientRect().left - box.getBoundingClientRect().left - box.clientWidth * .4;
+      const top = b.n.parentElement.offsetTop - strip.offsetTop;
+      if (top < strip.scrollTop || top + b.n.offsetHeight > strip.scrollTop + strip.clientHeight) strip.scrollTop = top - 8;
+      if (strip.scrollWidth > strip.clientWidth) strip.scrollLeft += b.n.getBoundingClientRect().left - strip.getBoundingClientRect().left - strip.clientWidth * .4;
     }
     b.n.classList.toggle('on', on);
   }
+}
+/* The same movement at the same pace, without the voice, to speak along with. Anything that plays or stops the voice ends it. */
+let quiet = 0;
+async function replayQuietly() {
+  if (!pitchOpen()) { $('show-pitch').click(); }
+  pause();
+  const me = quiet = performance.now();
+  try {
+    if (!beats.length) await showPitch();
+    const c = await clip(cur);
+    if (me !== quiet) return;
+    setStatus('Your turn');
+    let last = performance.now(), said = -.4; // a moment to get ready
+    requestAnimationFrame(function step() {
+      if (me !== quiet) return;
+      const now = performance.now();
+      said += (now - last) / 1000 * Number($('quiet-speed').value);
+      last = now;
+      const t = said / (c.end - c.start);
+      lightBeat(t < 1 ? t : -1);
+      if (t < 1) requestAnimationFrame(step); else quiet = 0;
+    });
+  } catch (e) { if (me === quiet) { quiet = 0; setStatus(e.message); } }
 }
 
 function draw(i) {
@@ -489,7 +552,7 @@ function wordEdges(s, c) {
   return weights.map(w => c.start + (c.end - c.start) * (sum += w) / total);
 }
 
-const setPlaying = on => { if (on && !$('word').hidden) closeWord(); playing = on; $('play').classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); };
+const setPlaying = on => { quiet = 0; if (on && !$('word').hidden) closeWord(); playing = on; $('play').classList.toggle('playing', on); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); };
 const setStatus = t => { $('status').textContent = t; };
 const showStopping = () => setStatus(stopAfter ? 'Stopping after this sentence' : '');
 
@@ -526,7 +589,7 @@ function resume() {
   const me = ++run;
   start(me, spans[cur].querySelector('.on')).catch(e => failed(e, me));
 }
-/* Light up the word and the pitch box being said at this moment in the clip. */
+/* Light up the word being said, and its box in the pitch, at this moment in the clip. */
 function light(time) {
   const k = time < clipNow.start ? -1 : edges.findIndex(t => time < t);
   [...spans[cur].children].forEach((w, i) => w.classList.toggle('on', i === k));
@@ -556,13 +619,13 @@ function failed(e, me) {
 audio.onended = () => {
   if (!playing) return;
   spans[cur].querySelector('.on')?.classList.remove('on');
-  lightBeat(-1);
+  lightBeat(1);
   finished = true; auto = false;
   const me = run, mode = $('mode').value;
-  if (stopAfter || mode === 'echo') { stopAfter = false; halt(); return setStatus('Your turn'); }
+  if (stopAfter || mode === 'echo') { stopAfter = false; halt(); lightBeat(-1); return setStatus('Your turn'); }
   const then = (ms, fn) => { timer = setTimeout(() => me === run && fn(), ms); };
   if (mode === 'loop') return then(500, playCurrent);
-  const advance = () => { if (cur + 1 < spans.length) go(cur + 1, true); else { halt(); setStatus(doc.next ? 'End of chapter' : 'End of text'); } };
+  const advance = () => { if (cur + 1 < spans.length) go(cur + 1, true); else { halt(); lightBeat(-1); setStatus(doc.next ? 'End of chapter' : 'End of text'); } };
   then(250, advance);
 };
 
@@ -777,18 +840,27 @@ $('voice').onchange = () => { if (playing) playCurrent(); else held = false; };
 $('level').onchange = () => { if (!$('library').hidden) showLibrary(); };
 $('prev-chapter').onclick = () => { closeSheet(); openChapter(doc.prev, false); };
 $('next-chapter').onclick = () => { closeSheet(); openChapter(doc.next, false); };
+/* The chapter buttons sit by the sentence count on wide screens and with the options on phones. */
+const wide = matchMedia('(min-width: 641px)');
+const placeChapters = () => (wide.matches ? $('count') : $('show-pitch')).before($('prev-chapter'), $('next-chapter'));
+wide.addEventListener('change', placeChapters);
+placeChapters();
 $('furigana').onchange = showFurigana;
 $('show-pitch').onclick = () => {
   const on = $('show-pitch').getAttribute('aria-pressed') !== 'true';
-  $('show-pitch').setAttribute('aria-pressed', on); localStorage.setItem('pitch', on);
+  $('show-pitch').setAttribute('aria-pressed', on); localStorage.setItem('pitch-panel', on);
+  if (!on && quiet) { quiet = 0; setStatus(''); }
+  closeSheet();
   showPitch().catch(e => setStatus(e.message));
 };
+$('open-pitch').onclick = $('close-pitch').onclick = () => $('show-pitch').click();
+$('quiet').onclick = replayQuietly;
 $('hide').onclick = () => $('hide').setAttribute('aria-pressed', $('text').classList.toggle('hide-text'));
 const closeSheet = () => { if ($('options').matches(':popover-open')) $('options').hidePopover(); };
 $('more').onclick = () => { closeSheet(); $('details').hidden = !$('details').hidden; $('more').setAttribute('aria-expanded', !$('details').hidden); };
 
 if (localStorage.getItem('mode') === 'one') localStorage.setItem('mode', 'echo'); // the two were merged
-for (const id of ['mode', 'speed', 'voice', 'furigana', 'level']) {
+for (const id of ['mode', 'speed', 'voice', 'furigana', 'level', 'quiet-speed']) {
   const saved = localStorage.getItem(id);
   if (saved && [...$(id).options].some(o => o.value === saved)) $(id).value = saved;
   $(id).addEventListener('change', () => { localStorage.setItem(id, $(id).value); $(id).blur(); });
@@ -808,16 +880,21 @@ function toggleLoop() {
   setStatus(mode.selectedOptions[0].text);
 }
 function writeNote() { pause(); if ($('details').hidden) $('more').click(); $('note').focus(); }
-function closePanels() { hidePeek(); closeWord(); if (!$('details').hidden) $('more').click(); }
+function closePanels() {
+  const top = !$('word').hidden || !$('details').hidden;
+  hidePeek(); closeWord();
+  if (!$('details').hidden) $('more').click();
+  if (!top && pitchOpen()) $('show-pitch').click();
+}
 const KEYS = {
   ' ': toggle, r: repeat, b: backWord, e: stopAtEnd, l: toggleLoop, m: () => choose('mode', 1, true),
   ArrowLeft: () => go(cur - 1), ArrowRight: () => go(cur + 1),
   ShiftArrowLeft: () => openChapter(doc.prev, false), ShiftArrowRight: () => openChapter(doc.next, false),
   '[': () => choose('speed', -1), ']': () => choose('speed', 1),
   f: () => choose('furigana', 1, true), h: () => $('hide').click(), s: () => $('star').click(),
-  p: () => $('show-pitch').click(), n: writeNote, Escape: closePanels, '?': () => $('keys').showModal(),
+  p: () => $('show-pitch').click(), v: replayQuietly, n: writeNote, Escape: closePanels, '?': () => $('keys').showModal(),
 };
-$('show-pitch').setAttribute('aria-pressed', localStorage.getItem('pitch') !== 'false');
+$('show-pitch').setAttribute('aria-pressed', localStorage.getItem('pitch-panel') === 'true');
 document.addEventListener('keydown', e => {
   if (!doc || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
   if (e.target.closest('input, textarea, select')) { if (e.key === 'Escape' && !e.isComposing) e.target.blur(); return; }

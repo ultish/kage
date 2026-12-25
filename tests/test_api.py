@@ -26,6 +26,7 @@ def test_position_and_notes_are_saved(client, doc):
     sid = doc["sentences"][1]["id"]
     client.patch(f"/api/docs/{doc['id']}", json={"pos": 1})
     client.patch(f"/api/sentences/{sid}", json={"note": "cat", "star": True})
+    assert client.get(f"/api/docs/{doc['id']}/pos").json() == 1
     got = client.get(f"/api/docs/{doc['id']}").json()
     assert (got["pos"], got["sentences"][1]["note"], got["sentences"][1]["star"]) == (1, "cat", 1)
 
@@ -36,6 +37,15 @@ def test_recent_is_the_text_read_last(client, doc):
     client.patch(f"/api/docs/{doc['id']}", json={"pos": 1})
     got = client.get("/api/recent").json()
     assert (got["id"], got["pos"], got["total"], got["book"]) == (doc["id"], 1, 2, None)
+
+
+def test_recent_skips_a_finished_pasted_text(client, doc):
+    client.patch(f"/api/docs/{doc['id']}", json={"pos": 0})
+    one = client.post("/api/docs", json={"text": "犬がいる。"}).json()["id"]
+    client.patch(f"/api/docs/{one}", json={"pos": 0})
+    assert client.get("/api/recent").json()["id"] == doc["id"]
+    client.delete(f"/api/docs/{doc['id']}")
+    assert client.get("/api/recent").json()["id"] == one  # nothing else to carry on with
 
 
 def test_say_override_changes_audio(client, doc):
