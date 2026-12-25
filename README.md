@@ -45,6 +45,7 @@ The books pictured are out of copyright, from [Aozora Bunko](https://www.aozora.
 - `reading.py` how words are read, shared by the voice, furigana and lookup
 - `dictionary.py` looks up a word and the phrase it's part of
 - `kanji.py` the kanji map: a kanji, the ones it shares words with, and where you've read it
+- `usage.py` whether a word is one people say or one mostly met in books
 - `difficulty.py` rates a book from how common its words are and how long its sentences run
 - `voice.py` speech and its on-disk cache
 - `static/covers.js` draws book covers from a short code
@@ -53,7 +54,9 @@ The books pictured are out of copyright, from [Aozora Bunko](https://www.aozora.
 
 Keys: press `?` in the reader for the list. Space pauses and resumes, R repeats, E stops at the end of the sentence.
 
-**Pitch** (P) opens a panel with the high and low given to the voice, lit up kana by kana as it speaks. **Silent** (V) runs through it again in silence, as slowly as you like, so you can speak along. The accent on a looked-up word comes from the dictionary, so the two can differ.
+Each word you look up says whether it's **Everyday**, **Less common**, **Bookish** (much more common in books than in speech) or **Rare**. The kanji map shows the same labels. The books counted are out of copyright, so some bookish words are really old-fashioned ones.
+
+**Pitch** (P) puts the high and low given to the voice right above the sentence you're on, lit up kana by kana as it speaks. **Silent** (V) runs through it again in silence, as slowly as you like, so you can speak along. The accent on a looked-up word comes from the dictionary, so the two can differ.
 
 Word highlighting is estimated from mora counts, because the voice model doesn't report word timings.
 Scanned PDFs aren't supported; there is no OCR.
@@ -73,7 +76,9 @@ and kanji meanings and parts from the group's [KANJIDIC](https://www.edrdg.org/w
 Pitch accents on looked-up words come from Uros O.'s [kanjium](https://github.com/mifunetoshiro/kanjium), CC BY-SA 4.0. How common a word is was counted
 from [Aozora Bunko](https://www.aozora.gr.jp/), Japanese Wikipedia and Wikinews (CC BY-SA), [TUBELEX](https://github.com/naist-nlp/tubelex) (BSD 3-Clause) and subtitles.
 
-`scripts/setup.sh` gets these ready-made from [Kage's releases page](https://github.com/ultish/kage/releases/tag/dictionaries-2), with their sources and licenses inside.
+`word_use.tsv.gz` holds how often a word is said (TUBELEX, license in `word_use.LICENSE`) and written (2,793 works from [Aozora Bunko](https://github.com/aozorahack/aozorabunko_text)), counted by `scripts/word_use.py`.
+
+`scripts/setup.sh` gets the rest ready-made from [Kage's releases page](https://github.com/ultish/kage/releases/tag/dictionaries-2), with their sources and licenses inside.
 To build them yourself from the original projects, or to get newer ones, run `./scripts/setup.sh --from-source`. Word frequency then comes from TUBELEX alone,
 so difficulty ratings differ a little.
 

@@ -4,7 +4,7 @@ import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import pypdfium2 as pdfium
 from fastapi import FastAPI, HTTPException, Query, UploadFile
@@ -56,6 +56,7 @@ with closing(db()) as _con:
     CREATE TABLE IF NOT EXISTS fixes (
       word TEXT NOT NULL, reading TEXT NOT NULL,
       sentence_id INTEGER REFERENCES sentences(id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_fixes ON fixes(word, ifnull(sentence_id, 0));
     """)
     if "chapter_id" not in [c["name"] for c in _con.execute("PRAGMA table_info(docs)")]:
@@ -111,6 +112,22 @@ class Lookup(BaseModel):
 
 class Texts(BaseModel):
     texts: list[Annotated[str, Field(max_length=20_000)]] = Field(max_length=1000)
+
+
+Setting = Literal["mode", "speed", "voice", "furigana", "level", "quiet-speed", "pitch-panel"]
+
+
+@app.get("/api/settings")
+def get_settings():
+    """The reader's settings, shared by every device."""
+    with closing(db()) as con:
+        return {r["name"]: r["value"] for r in con.execute("SELECT name, value FROM settings")}
+
+
+@app.patch("/api/settings", status_code=204)
+def save_settings(patch: dict[Setting, Annotated[str, Field(max_length=20)]]):
+    with closing(db()) as con, con:
+        con.executemany("INSERT INTO settings VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value", patch.items())
 
 
 @app.post("/api/ruby")
@@ -411,8 +428,8 @@ def met_kanji():
 
 @app.get("/api/kanji/{character}")
 def one_kanji(character: str):
-    with closing(db()) as con, closing(dictionary.open_dict("spellings")) as words:
-        found = kanji.about(words, con, character)
+    with closing(db()) as con, closing(dictionary.open_dict("spellings")) as words, closing(dictionary.open_dict("jmdict")) as jmdict:
+        found = kanji.about(words, con, jmdict, character)
     if not found:
         raise HTTPException(404, "Kage doesn’t know that kanji.")
     return found

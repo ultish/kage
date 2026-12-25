@@ -253,9 +253,10 @@ function mapKey(k) {
 }
 // A word you've read links to the last sentence you read it in.
 function wordRow(w) {
-  if (!w.seen) return [wordRuby(w), el('span', {}, w.gloss)];
+  const label = w.use ? [useLabel(w.use)] : [];
+  if (!w.seen) return [wordRuby(w), el('span', {}, w.gloss, ...label)];
   const href = `#${w.seen.doc_id}-${w.seen.idx + 1}`;
-  return [el('a', { className: 'word', href, tabIndex: -1, ariaHidden: 'true' }, wordRuby(w)), el('span', {}, w.gloss, el('a', { className: 'where', href, ariaLabel: `See sentence with ${w.word}` }, 'See sentence'))];
+  return [el('a', { className: 'word', href, tabIndex: -1, ariaHidden: 'true' }, wordRuby(w)), el('span', {}, w.gloss, ...label, el('a', { className: 'where', href, ariaLabel: `See sentence with ${w.word}` }, 'See sentence'))];
 }
 function drawKanji(k) {
   const part = (title, ...kids) => el('section', {}, el('h2', {}, title), ...kids);
@@ -393,22 +394,25 @@ async function catchUp() {
   d.pos = pos;
   await select(pos, true);
 }
-const check = () => catchUp().catch(() => {}); // offline: the next check will do
+const check = () => { syncSettings().catch(() => {}); catchUp().catch(() => {}); }; // offline: the next check will do
 for (const [on, type] of [[document, 'visibilitychange'], [window, 'focus'], [window, 'pageshow']]) on.addEventListener(type, check);
 setInterval(check, 4000);
 async function select(i, keepPlace = false) {
   spans[cur]?.classList.remove('now');
-  spans[cur]?.querySelector('.on')?.classList.remove('on');
+  spans[cur]?.querySelectorAll('.on').forEach(n => n.classList.remove('on'));
+  const before = cur;
   cur = i;
+  if (before !== i && spans[before]?.pitched) draw(before);
   const s = doc.sentences[i], span = spans[i];
   span.classList.add('now');
+  if (pitchOpen() && s.tokens && s.pitch) draw(i);
   bring(span);
   $('say').value = s.say; $('note').value = s.note;
   showStar(); setStatus(''); $('count').textContent = `${i + 1} of ${spans.length}`;
   if (!keepPlace) savePlace(i);
   if (!s.tokens) { s.tokens = await (await api(`/sentences/${s.id}/tokens`)).json(); }
   if (!s.drawn) draw(i);
-  showPitch().catch(() => { $('pitch').hidden = true; });
+  showPitch().catch(() => {}); // the furigana stays
 }
 
 /* Pitch: the high and low, one box per mora. */
@@ -425,40 +429,27 @@ function accent(kana, drop) {
   const moras = kana.match(/[^ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ][ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]?/g) ?? [];
   return moras.map((k, i) => [k, drop === 1 ? i === 0 : i > 0 && (!drop || i < drop)]);
 }
-/* The pitch panel, opened with a tap: a box for each mora, lit up in turn as the voice says it. */
+/* Pitch on the text: the sentence being read is drawn with its readings boxed above the words, lit up in turn as the voice says them. */
 const pitchOpen = () => $('show-pitch').getAttribute('aria-pressed') === 'true';
 let beats = [];
+const wantPitch = async s => { s.pitch ??= await (await api(`/sentences/${s.id}/pitch`)).json(); };
 async function showPitch() {
-  const box = $('pitch'), strip = $('contours'), s = doc.sentences[cur], opening = box.hidden;
-  beats = [];
-  if (!pitchOpen()) { box.hidden = true; return; }
-  s.pitch ??= await (await api(`/sentences/${s.id}/pitch`)).json();
-  if (doc?.sentences[cur] !== s || !pitchOpen()) return;
-  strip.replaceChildren(...s.pitch.map(p => contour(p.moras)));
-  box.hidden = !s.pitch.length;
-  strip.scrollTop = strip.scrollLeft = 0;
-  if (opening) bring(spans[cur]); // the text has less room now
-  const total = s.pitch.reduce((n, p, k) => n + p.moras.length + (p.pause && k < s.pitch.length - 1 ? 2.5 : 0), 0);
-  let at = 0;
-  beats = s.pitch.flatMap((p, k) => {
-    const boxes = [...strip.children[k].children].map(n => ({ n, from: at / total, to: ++at / total }));
-    if (p.pause) at += 2.5;
-    return boxes;
-  });
+  const s = doc.sentences[cur];
+  if (pitchOpen()) await wantPitch(s);
+  if (doc?.sentences[cur] !== s || !s.tokens || !!spans[cur].pitched === (pitchOpen() && s.pitch.length > 0)) return;
+  hidePeek();
+  draw(cur);
+  if (playing || held) { if (clipNow) light(audio.currentTime); }
+  bring(spans[cur]);
 }
-/* t runs from 0 to 1 through what's said; anything below 0 goes back to the start. */
+/* t runs from 0 to 1 through what's said; anything outside lights nothing. */
 function lightBeat(t) {
-  const strip = $('contours');
-  if (t < 0) strip.scrollTop = strip.scrollLeft = 0;
-  for (const b of beats) {
-    const on = t >= b.from && t < b.to;
-    if (on && !b.n.classList.contains('on')) {
-      const top = b.n.parentElement.offsetTop - strip.offsetTop;
-      if (top < strip.scrollTop || top + b.n.offsetHeight > strip.scrollTop + strip.clientHeight) strip.scrollTop = top - 8;
-      if (strip.scrollWidth > strip.clientWidth) strip.scrollLeft += b.n.getBoundingClientRect().left - strip.getBoundingClientRect().left - strip.clientWidth * .4;
-    }
-    b.n.classList.toggle('on', on);
-  }
+  for (const b of beats) b.n.classList.toggle('on', t >= b.from && t < b.to);
+}
+/* Scroll to the word being said, unless the reader has just scrolled somewhere else. */
+function follow(word) {
+  const now = performance.now();
+  if (word && now - movedAt > 700 && now - scrolledAt > 4000 && !inView(word)) bring(word);
 }
 /* The same movement at the same pace, without the voice, to speak along with. Anything that plays or stops the voice ends it. */
 let quiet = 0;
@@ -470,6 +461,7 @@ async function replayQuietly() {
     if (!beats.length) await showPitch();
     const c = await clip(cur);
     if (me !== quiet) return;
+    if (beats.length && !inView(beats[0].n)) bring(beats[0].n);
     setStatus('Your turn');
     let last = performance.now(), said = -.4; // a moment to get ready
     requestAnimationFrame(function step() {
@@ -478,16 +470,17 @@ async function replayQuietly() {
       said += (now - last) / 1000 * Number($('quiet-speed').value);
       last = now;
       const t = said / (c.end - c.start);
-      lightBeat(t < 1 ? t : -1);
+      lightBeat(t);
+      follow(beats.find(b => t >= b.from && t < b.to)?.word);
       if (t < 1) requestAnimationFrame(step); else quiet = 0;
     });
   } catch (e) { if (me === quiet) { quiet = 0; setStatus(e.message); } }
 }
 
 function draw(i) {
-  const s = doc.sentences[i];
+  const s = doc.sentences[i], span = spans[i];
   s.drawn = true;
-  spans[i].replaceChildren(...s.tokens.map((t, k) => {
+  const words = span.words = s.tokens.map((t, k) => {
     const n = el('span', { className: 't' + (t.fixed ? ' fixed' : '') }, ...rubyNodes(t.ruby));
     if (t.base) {
       wordAt.set(n, { s, k });
@@ -496,7 +489,37 @@ function draw(i) {
       n.onkeydown = ev => { if (ev.key === 'Enter') { ev.stopPropagation(); lookup(n); } };
     }
     return n;
-  }));
+  });
+  span.pitched = i === cur && pitchOpen() && s.pitch?.length > 0;
+  span.classList.toggle('pitched', span.pitched);
+  if (i === cur) beats = [];
+  span.replaceChildren(...(span.pitched ? withPitch(s, words) : words));
+}
+const splitMoras = kana => kana.match(/[^ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ][ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]?/g) ?? [];
+/* Puts each sound's box above the part of the word it belongs to, and keeps a phrase, with its comma or brackets, together on a line. */
+function withPitch(s, words) {
+  const moras = s.pitch.flatMap(p => p.moras.map(([kana, high], i) => ({ kana, high, turn: i > 0 && p.moras[i - 1][1] !== high, last: i === p.moras.length - 1 })));
+  const box = m => el('i', { className: (m.high ? 'hi' : 'lo') + (m.turn ? ' turn' : '') }, m.kana);
+  if (s.tokens.reduce((n, t) => n + t.mora, 0) !== moras.length) { // said differently from how it's written: the pitch goes above the whole sentence
+    const all = moras.map(box);
+    beats = all.map((n, i) => ({ n, from: i / all.length, to: (i + 1) / all.length }));
+    let at = 0;
+    return [el('span', { className: 'above' }, ...s.pitch.map(p => el('span', { className: 'k' }, ...all.slice(at, at += p.moras.length)))), ...words];
+  }
+  const ends = wordEdges(s, { start: 0, end: 1 }), phrases = [];
+  let at = 0, open = false;
+  s.tokens.forEach((t, k) => {
+    const mine = moras.slice(at, at += t.mora), from = k ? ends[k - 1] : 0, each = (ends[k] - from) / (t.mora || 1);
+    const boxes = mine.map(box);
+    beats.push(...boxes.map((n, j) => ({ n, word: words[k], from: from + j * each, to: from + (j + 1) * each })));
+    let parts = t.ruby.flatMap(([text, rt]) => rt || !t.mora ? [[text, splitMoras(rt).length]] : splitMoras(text).map(m => [m, 1]));
+    if (parts.reduce((n, p) => n + p[1], 0) !== t.mora) parts = [[t.s, t.mora]];
+    words[k].replaceChildren(...parts.map(([text, n]) => el('span', { className: 'c' }, el('span', { className: 'k', ariaHidden: 'true' }, ...boxes.splice(0, n)), el('span', { className: 'w' }, text))));
+    if (!open && (t.mora || !phrases.length || /^[「『（(【〈《〔“‘]/.test(t.s))) { phrases.push(el('span', { className: 'phrase' })); open = true; }
+    phrases.at(-1).append(words[k]);
+    if (mine.some(m => m.last)) open = false;
+  });
+  return phrases;
 }
 
 /* Furigana for the whole page is fetched in batches as sentences come into view. */
@@ -580,19 +603,19 @@ async function playCurrent() {
     audio.src = c.url;
     clipNow = c;
     await start(me);
-    for (const n of [1, 2]) if (cur + n < spans.length) clip(cur + n).catch(() => {});
+    for (const n of [1, 2]) if (cur + n < spans.length) { clip(cur + n).catch(() => {}); if (pitchOpen()) wantPitch(doc.sentences[cur + n]).catch(() => {}); }
   } catch (e) { failed(e, me); } finally { clearTimeout(waiting); }
 }
 function resume() {
   held = false;
   setPlaying(true);
   const me = ++run;
-  start(me, spans[cur].querySelector('.on')).catch(e => failed(e, me));
+  start(me, spans[cur].querySelector('.t.on')).catch(e => failed(e, me));
 }
 /* Light up the word being said, and its box in the pitch, at this moment in the clip. */
 function light(time) {
   const k = time < clipNow.start ? -1 : edges.findIndex(t => time < t);
-  [...spans[cur].children].forEach((w, i) => w.classList.toggle('on', i === k));
+  spans[cur].words?.forEach((w, i) => w.classList.toggle('on', i === k));
   lightBeat((time - clipNow.start) / (clipNow.end - clipNow.start));
 }
 async function start(me, word) {
@@ -605,9 +628,8 @@ async function start(me, word) {
   requestAnimationFrame(function mark() {
     if (me !== run || audio.ended) return;
     const k = audio.currentTime < clipNow.start ? -1 : edges.findIndex(t => audio.currentTime < t);
-    const words = spans[cur].children;
-    const now = performance.now();
-    if (words[k] && !words[k].classList.contains('on') && now - movedAt > 700 && now - scrolledAt > 4000 && !inView(words[k])) bring(words[k]);
+    const word = spans[cur].words?.[k];
+    if (word && !word.classList.contains('on')) follow(word);
     light(audio.currentTime);
     requestAnimationFrame(mark);
   });
@@ -618,7 +640,7 @@ function failed(e, me) {
 
 audio.onended = () => {
   if (!playing) return;
-  spans[cur].querySelector('.on')?.classList.remove('on');
+  spans[cur].querySelector('.t.on')?.classList.remove('on');
   lightBeat(1);
   finished = true; auto = false;
   const me = run, mode = $('mode').value;
@@ -665,7 +687,7 @@ function backWord() {
   audio.currentTime = Math.max(0, to - .04);
   finished = auto = false; held = true;
   light(to + .001);
-  const word = spans[cur].querySelector('.on');
+  const word = spans[cur].querySelector('.t.on');
   if (word && !inView(word)) bring(word);
 }
 function stopAtEnd() {
@@ -716,8 +738,17 @@ function spelling(x, brief, part) {
   if (x.same) return [el('div', { className: 'spelling' }, ...notes, ...more)];
   return [...notes, ...(more.length ? [el('details', { className: 'spelling' }, el('summary', {}, 'About the kanji'), ...more)] : [])];
 }
+/* Whether people say the word, or it's mostly met in books. The counts are per million words. */
+const rounded = n => Number(Math.round(n).toPrecision(2)).toLocaleString('en');
+const useLabel = u => el('span', { className: `verdict u-${u.kind.replace(' ', '-')}`, title: useNote(u) }, u.kind[0].toUpperCase() + u.kind.slice(1));
+function useNote(u) {
+  const how = u.kind === 'bookish' ? (u.said < .2 ? 'Found in older books, and hardly ever said.' : `About ${rounded(u.written / u.said)} times more common in older books than in speech.`)
+    : u.kind === 'rare' ? 'Not often said, or written in older books.' : `About one in every ${rounded(1e6 / u.said)} words people say.`;
+  return how + (u.usual ? '' : ' It’s usually written another way.');
+}
 const meaning = (m, brief) => el('div', { className: 'meaning' }, el('h3', { lang: 'ja' }, m.form), ...(brief ? m.entries.slice(0, 1) : m.entries).flatMap(e => [
   el('p', { className: 'accents', lang: 'ja' }, ...(e.pitch !== '' ? e.pitch.split(',').slice(0, brief ? 1 : 9).map(n => contour(accent(e.reading, Number(n)))) : e.reading !== m.form ? [e.reading] : []), ...(e.kanji ? [e.kanji] : [])),
+  ...(e.use ? [el('p', { className: 'use' }, useLabel(e.use), ...(brief ? [] : [el('small', {}, useNote(e.use))]))] : []),
   ...spelling(e.spelling, brief, 'same'),
   ...e.senses.slice(0, brief ? 2 : 3).map(x => el('p', {}, x.glosses, ' ', el('small', {}, x.pos))),
   ...spelling(e.spelling, brief),
@@ -733,7 +764,7 @@ function mark(nodes = []) {
   document.querySelectorAll('.t.look').forEach(n => n.classList.remove('look'));
   nodes.forEach(n => n.classList.add('look'));
 }
-const phraseNodes = (n, m) => m ? [...n.parentElement.children].slice(m.a, m.b) : [n];
+const phraseNodes = (n, m) => m ? spans[doc.sentences.indexOf(wordAt.get(n).s)].words.slice(m.a, m.b) : [n];
 function closeWord() { $('word').hidden = true; mark(); }
 
 async function lookup(n) {
@@ -841,37 +872,73 @@ $('voice').onchange = () => { if (playing) playCurrent(); else held = false; };
 $('level').onchange = () => { if (!$('library').hidden) showLibrary(); };
 $('prev-chapter').onclick = () => { closeSheet(); openChapter(doc.prev, false); };
 $('next-chapter').onclick = () => { closeSheet(); openChapter(doc.next, false); };
-/* Phones keep these with the options. Wide screens have room for the chapters by the sentence count and for pitch beside the player,
+/* Phones keep the chapters with the options and pitch by the fox. Wide screens have room for them by the sentence count and beside the player,
    and there the options stay open while you play, so voices and speeds are easy to compare. */
 const wide = matchMedia('(min-width: 641px)'), roomy = matchMedia('(min-width: 900px)');
 function place() {
   $('options').popover = wide.matches ? 'manual' : 'auto';
   if (wide.matches) { $('count').before($('prev-chapter'), $('next-chapter')); $('pitch-side').prepend($('show-pitch')); }
-  else $('hide').before($('prev-chapter'), $('next-chapter'), $('show-pitch'));
-  if (roomy.matches) $('pitch-side').append($('quiet'), $('quiet-speed'));
-  else $('close-pitch').before($('quiet'), $('quiet-speed'));
+  else { $('hide').before($('prev-chapter'), $('next-chapter')); $('by-fox').prepend($('show-pitch')); }
+  $(roomy.matches ? 'pitch-side' : 'by-fox').append($('quiet'), $('quiet-speed'));
 }
 for (const size of [wide, roomy]) size.addEventListener('change', place);
 place();
 $('furigana').onchange = showFurigana;
-$('show-pitch').onclick = () => {
-  const on = $('show-pitch').getAttribute('aria-pressed') !== 'true';
-  $('show-pitch').setAttribute('aria-pressed', on); localStorage.setItem('pitch-panel', on);
-  if (!on && quiet) { quiet = 0; setStatus(''); }
-  if (!wide.matches) closeSheet();
-  showPitch().catch(e => setStatus(e.message));
-};
-$('open-pitch').onclick = $('close-pitch').onclick = () => $('show-pitch').click();
+function setPitch(on) {
+  $('show-pitch').setAttribute('aria-pressed', on);
+  if (!on && quiet) { quiet = 0; lightBeat(-1); setStatus(''); }
+  if (doc) showPitch().catch(e => setStatus(e.message));
+}
+$('show-pitch').onclick = () => { const on = !pitchOpen(); setPitch(on); keep('pitch-panel', String(on)); };
 $('quiet').onclick = replayQuietly;
 $('hide').onclick = () => $('hide').setAttribute('aria-pressed', $('text').classList.toggle('hide-text'));
 const closeSheet = () => { if ($('options').matches(':popover-open')) $('options').hidePopover(); };
 $('more').onclick = () => { closeSheet(); $('details').hidden = !$('details').hidden; $('more').setAttribute('aria-expanded', !$('details').hidden); };
 
+/* Settings are shared by every device. This one's copy is used until the server answers, and when it can't be reached.
+   Changes made elsewhere arrive with the regular check, but never in the middle of a sentence. */
+const SETTINGS = ['mode', 'speed', 'voice', 'furigana', 'level', 'quiet-speed'];
+let unsent = {}, sending = null, changes = 0;
+function keep(name, value) {
+  if (localStorage.getItem(name) === value) return;
+  localStorage.setItem(name, value);
+  changes++; unsent[name] = value;
+  sendSettings();
+}
+function sendSettings() {
+  sending ??= (async () => {
+    while (Object.keys(unsent).length) {
+      const patch = unsent;
+      unsent = {};
+      try { await send('PATCH', '/settings', patch); } catch { unsent = { ...patch, ...unsent }; break; } // the next check tries again
+    }
+  })().finally(() => { sending = null; });
+  return sending;
+}
+async function syncSettings() {
+  if (document.hidden) return;
+  await sendSettings();
+  if (Object.keys(unsent).length) return;
+  const was = changes, saved = await (await api('/settings')).json();
+  if (was !== changes || playing || quiet || document.activeElement?.matches('select')) return;
+  for (const name of [...SETTINGS, 'pitch-panel']) {
+    const mine = localStorage.getItem(name), value = saved[name];
+    if (value === undefined) { if (mine !== null) unsent[name] = mine; continue; } // never shared before
+    if (value === mine) continue;
+    if (name === 'pitch-panel') { localStorage.setItem(name, value); setPitch(value === 'true'); continue; }
+    if (![...$(name).options].some(o => o.value === value)) continue;
+    localStorage.setItem(name, value);
+    $(name).value = value;
+    $(name).dispatchEvent(new Event('change'));
+  }
+  if (Object.keys(unsent).length) await sendSettings();
+}
+
 if (localStorage.getItem('mode') === 'one') localStorage.setItem('mode', 'echo'); // the two were merged
-for (const id of ['mode', 'speed', 'voice', 'furigana', 'level', 'quiet-speed']) {
+for (const id of SETTINGS) {
   const saved = localStorage.getItem(id);
   if (saved && [...$(id).options].some(o => o.value === saved)) $(id).value = saved;
-  $(id).addEventListener('change', () => { localStorage.setItem(id, $(id).value); $(id).blur(); });
+  $(id).addEventListener('change', () => { keep(id, $(id).value); $(id).blur(); });
 }
 /* Shows a list as a row of buttons, so every choice is in view and one click away. */
 function choices(id) {
@@ -900,10 +967,8 @@ function toggleLoop() {
 function writeNote() { pause(); if ($('details').hidden) $('more').click(); $('note').focus(); }
 function closePanels() {
   if ($('options').matches(':popover-open')) return closeSheet();
-  const top = !$('word').hidden || !$('details').hidden;
   hidePeek(); closeWord();
   if (!$('details').hidden) $('more').click();
-  if (!top && pitchOpen()) $('show-pitch').click();
 }
 const KEYS = {
   ' ': toggle, r: repeat, b: backWord, e: stopAtEnd, l: toggleLoop, m: () => choose('mode', 1, true),
@@ -959,3 +1024,4 @@ wagging().catch(() => {}); // without it, the still picture stays
 showFurigana();
 addEventListener('hashchange', route);
 route();
+check();

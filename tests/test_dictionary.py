@@ -57,3 +57,15 @@ def test_kanji_come_with_familiar_words():
 
 def test_common_spellings_and_kana_are_left_alone():
     assert spelled("猫がいる。", "猫")["same"] == "" and spelled("猫がいる。", "いる") is None
+
+
+@pytest.mark.parametrize("word, kind", [
+    ("食べる", "everyday"), ("手袋", "less common"), ("佇む", "bookish"), ("俯く", "bookish"), ("眼差し", "rare"),
+    ("狐", "less common")])  # written キツネ more often than 狐
+def test_how_a_word_is_used(word, kind):
+    assert look(word, word)[0]["entries"][0]["use"]["kind"] == kind
+
+
+def test_an_everyday_word_in_an_unusual_spelling():
+    use = look("眼", "眼")[0]["entries"][0]["use"]
+    assert (use["kind"], use["usual"]) == ("everyday", False)

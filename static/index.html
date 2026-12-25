@@ -57,15 +57,13 @@
 
 <main id="reader" hidden>
   <header><button id="back" aria-label="Back"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></button><h2 id="doc-title" lang="ja"></h2><span id="count"></span><button id="star" aria-label="Mark as hard" title="Mark as hard (S)" aria-pressed="false"><svg class="i " aria-hidden="true"><use href="#i-star"/></svg></button><button id="burger" popovertarget="options" aria-label="Options"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button></header>
-  <div id="stage"><article id="text" lang="ja"></article><div id="hill" aria-hidden="true"><img src="art/fox-shadow.svg" alt=""></div><button id="open-pitch">Show pitch</button></div>
-  <section id="pitch" aria-label="Pitch" hidden>
-    <div id="contours"></div>
-    <div class="bar">
+  <div id="stage"><article id="text" lang="ja"></article><div id="hill" aria-hidden="true"><img src="art/fox-shadow.svg" alt=""></div>
+    <div id="by-fox">
+      <button id="show-pitch" aria-pressed="false" title="Show or hide pitch (P)">Pitch</button>
       <button id="quiet" aria-label="Silent replay" title="Silent replay (V)"><svg class="i" aria-hidden="true"><use href="#i-replay"/></svg>Silent</button>
       <select id="quiet-speed" aria-label="Silent replay speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select>
-      <button id="close-pitch">Close</button>
     </div>
-  </section>
+  </div>
   <div id="shade" aria-hidden="true"></div>
   <section id="word" hidden aria-live="polite" aria-label="Meaning"></section>
   <div id="peek" hidden aria-hidden="true"></div>
@@ -98,7 +96,6 @@
       <div class="acts">
         <button id="prev-chapter" class="chapter">Previous chapter</button>
         <button id="next-chapter" class="chapter">Next chapter</button>
-        <button id="show-pitch" aria-pressed="false" title="Show or hide pitch (P)">Pitch</button>
         <button id="hide" aria-pressed="false">Hide text</button>
         <button id="more" aria-expanded="false" aria-controls="details">Fix / note</button>
         <button id="show-keys">Shortcuts</button>

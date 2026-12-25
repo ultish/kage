@@ -5,6 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 import spelling
+import usage
 from reading import hiragana
 from text import DIGITS, KANJI
 
@@ -80,6 +81,9 @@ def lookup(words: list[dict], i: int) -> list[dict]:
                 for e in entries:
                     hit = accents.execute("SELECT patterns FROM accents WHERE headword IN (?, ?) AND reading = ?", (form, e["kanji"], e["reading"])).fetchone()
                     e["pitch"] = hit[0] if hit else ""
+                if b - a == 1:
+                    for n, e in enumerate(entries):
+                        e["use"] = usage.about(con, e["seq"], "" if n else form)
                 if entries and b - a == 1:
                     entries[0]["spelling"] = spelling.about(spelled, ranks, entries[0]["seq"], form)
                 if entries:

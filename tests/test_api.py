@@ -182,3 +182,11 @@ def test_browsers_check_for_updated_pages(client):
     assert first.headers["cache-control"] == "no-cache"
     again = client.get("/style.css", headers={"If-None-Match": first.headers["etag"]})
     assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"
+
+
+def test_settings_are_shared(client):
+    assert client.get("/api/settings").json() == {}
+    client.patch("/api/settings", json={"speed": "0.9", "voice": "misa"})
+    client.patch("/api/settings", json={"speed": "0.75"})
+    assert client.get("/api/settings").json() == {"speed": "0.75", "voice": "misa"}
+    assert client.patch("/api/settings", json={"colour": "red"}).status_code == 422
